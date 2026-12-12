@@ -280,9 +280,39 @@ camelCase):
 | `enabled` | `true` | whether to connect this host |
 | `local` | `false` | read the **local** `herdr` directly (current user, no SSH); `host` is just a label then |
 | `ssh-extra-opts` / `sshExtraOpts` | — | optional extra `ssh` flags |
+| `data-source` / `dataSource` | `COMMAND` | `COMMAND` — herdr CLI; `SOCKET` — herdr's unix socket; `REX` — the Rex terminal's server API (see below) |
+| `socket-path` / `socketPath` | — | socket for `SOCKET`/`REX`; blank → the default for a local host |
+| `rex-grouping` / `rexGrouping` | `SESSION` | `REX` only: a group per Rex session, or `AGENT` — a group per agent (see below) |
 
 A **local** host needs `herdr` + `jq` on the machine running the backend; there's no
 SSH, so it reads the herdr session of the user who launched herdr-watch.
+
+### Rex
+
+[Rex](https://www.superlogical.com/rex/docs) is a terminal multiplexer whose programs report
+their state over OSC 7501 (Claude Code does this on its own). To watch this machine's Rex,
+**Settings → Add host**, pick data source **rex** — the host switches to **local** (no SSH,
+no host to fill in) — and save; enable/disable it with its switch in the table. For a Rex on
+another machine, turn **local** off and give an ssh target and the socket path there.
+
+herdr-watch talks to the Rex server directly — one long-lived WebSocket
+(`/api/control`, subprotocol `rex.control.v1`) on its unix socket — and never runs the `rex`
+CLI. It subscribes to Rex events and re-reads the state when an agent's status, a title or
+the layout changes, plus a safety re-read every `pollInterval` seconds. Mapping:
+Rex session → workspace, window → tab, pane → pane, and every terminal whose program
+reported a status → an agent (`error` is shown as `blocked`).
+
+**group by** (in the host form) decides what a group on the monitor is:
+- **Rex session** — the group is the Rex session and carries its name; agents are listed by
+  their session titles.
+- **agent session** — every agent gets its own group named after its own session (the title the
+  agent sets, e.g. Claude Code's conversation name), and its row shows what it's doing right now
+  (the status message). No need to split agents into separate Rex sessions to tell them apart.
+
+- **Local socket:** blank uses `~/Library/Application Support/rex/server.sock` on macOS,
+  `$XDG_RUNTIME_DIR/rex/server.sock` on Linux. If Rex isn't running, the host is **degraded**.
+- **Remote:** the same over `ssh … socat` (one ssh connection per host); `socat` is needed on
+  the remote and the socket path is required, since it depends on how Rex runs there.
 
 ---
 

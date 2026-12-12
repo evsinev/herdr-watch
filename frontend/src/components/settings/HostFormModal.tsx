@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, createServer, updateServer } from "@/lib/api";
-import type { DataSourceMode, HostRequest, ServerView } from "@/lib/types";
+import type { DataSourceMode, HostRequest, RexGrouping, ServerView } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -30,6 +30,7 @@ interface FormState {
   local: boolean;
   dataSource: DataSourceMode;
   socketPath: string;
+  rexGrouping: RexGrouping;
 }
 
 const DEFAULTS: FormState = {
@@ -42,6 +43,7 @@ const DEFAULTS: FormState = {
   local: false,
   dataSource: "command",
   socketPath: "",
+  rexGrouping: "session",
 };
 
 export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
@@ -63,13 +65,24 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
         local: editing.local,
         dataSource: editing.dataSource,
         socketPath: editing.socketPath ?? "",
+        rexGrouping: editing.rexGrouping ?? "session",
       });
     } else {
       setForm(DEFAULTS);
     }
   }, [open, editing]);
 
-  const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<FormState>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    const cleared = Object.keys(patch).flatMap((k) => FIELD_ERRORS[k as keyof FormState] ?? []);
+    if (cleared.length) {
+      setErrors((e) => {
+        const next = { ...e };
+        for (const k of cleared) delete next[k];
+        return next;
+      });
+    }
+  };
 
   const validate = (): Record<string, string> => {
     const e: Record<string, string> = {};
@@ -79,6 +92,8 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
       e.poll = "Use a positive whole number";
     if (!/^\d+$/.test(form.reconnect.trim()) || +form.reconnect < 1)
       e.reconnect = "Use a positive whole number";
+    if (form.dataSource === "rex" && !form.local && !form.socketPath.trim())
+      e.socketPath = "Enter the Rex server socket path on that host";
     return e;
   };
 
@@ -99,7 +114,8 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
       local: form.local,
       dataSource: form.dataSource,
       socketPath:
-        form.dataSource === "socket" ? form.socketPath.trim() || null : null,
+        form.dataSource !== "command" ? form.socketPath.trim() || null : null,
+      rexGrouping: form.rexGrouping,
     };
     try {
       if (editing) await updateServer(editing.id, req);
@@ -136,40 +152,61 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
               />
             </Field>
 
+            <Field label="data source" hint="what to read on this host, and how">
+              <select
+                value={form.dataSource}
+                onChange={(e) => {
+                  const mode = e.target.value as DataSourceMode;
+                  // Rex обычно смотрят на этой же машине: новый хост сразу делаем local
+                  set(mode === "rex" && !editing ? { dataSource: mode, local: true } : { dataSource: mode });
+                }}
+                className="h-9 w-full rounded-md border border-line-strong bg-field px-3 font-mono text-[13px] text-ink transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              >
+                <option value="command">command — spawn herdr CLI (bash/ssh + jq)</option>
+                <option value="socket">socket — connect to herdr's unix socket directly</option>
+                <option value="rex">rex — Rex terminal, via its server API</option>
+              </select>
+            </Field>
+
             <label className="flex cursor-pointer items-center gap-2.5">
               <Switch
                 checked={form.local}
                 onCheckedChange={(v) => set({ local: v })}
               />
               <span className="font-sans text-[12.5px] text-ink-2">
-                local — read this machine's herdr (no SSH)
+                local — {form.dataSource === "rex" ? "Rex" : "herdr"} on this machine (no SSH)
               </span>
             </label>
 
-            <Field label="data source" hint="how to read herdr on this host">
-              <select
-                value={form.dataSource}
-                onChange={(e) => set({ dataSource: e.target.value as DataSourceMode })}
-                className="h-9 w-full rounded-md border border-line-strong bg-field px-3 font-mono text-[13px] text-ink transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-              >
-                <option value="command">command — spawn herdr CLI (bash/ssh + jq)</option>
-                <option value="socket">socket — connect to herdr's unix socket directly</option>
-              </select>
-            </Field>
+            {form.local ? (
+              <div className="rounded-md border border-accent/30 bg-accent/[0.06] px-3 py-2 font-sans text-[12px] leading-relaxed text-ink-3">
+                {form.dataSource === "rex"
+                  ? "Connects straight to the Rex server running on this machine, as your user — no SSH, no host to fill in."
+                  : "Reads the herdr session of the user running herdr-watch on this machine — no SSH, no host to fill in."}
+              </div>
+            ) : (
+              <Field label="host" hint="ssh alias or user@host" error={errors.host}>
+                <Input
+                  value={form.host}
+                  placeholder="dqa1  ·  deploy@10.0.0.4"
+                  invalid={!!errors.host}
+                  onChange={(e) => set({ host: e.target.value })}
+                />
+              </Field>
+            )}
 
-            <Field
-              label="host"
-              hint={form.local ? "not used for a local host" : "ssh alias or user@host"}
-              error={errors.host}
-            >
-              <Input
-                value={form.local ? "" : form.host}
-                placeholder={form.local ? "local" : "dqa1  ·  deploy@10.0.0.4"}
-                invalid={!!errors.host}
-                disabled={form.local}
-                onChange={(e) => set({ host: e.target.value })}
-              />
-            </Field>
+            {form.dataSource === "rex" && (
+              <Field label="group by" hint="what a group on the monitor stands for">
+                <select
+                  value={form.rexGrouping}
+                  onChange={(e) => set({ rexGrouping: e.target.value as RexGrouping })}
+                  className="h-9 w-full rounded-md border border-line-strong bg-field px-3 font-mono text-[13px] text-ink transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                >
+                  <option value="session">Rex session — group named after the Rex session</option>
+                  <option value="agent">agent session — one group per agent, named after its session</option>
+                </select>
+              </Field>
+            )}
 
             {form.dataSource === "command" ? (
               <Field label="herdr-path" hint="path to herdr on the host">
@@ -182,15 +219,19 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
             ) : (
               <Field
                 label="socket path"
-                hint={
-                  form.local
-                    ? "blank → ~/.config/herdr/herdr.sock"
-                    : "herdr.sock path on the remote host"
-                }
+                hint={socketHint(form.dataSource, form.local)}
+                error={errors.socketPath}
               >
                 <Input
                   value={form.socketPath}
-                  placeholder="~/.config/herdr/herdr.sock"
+                  placeholder={
+                    form.dataSource === "rex"
+                      ? form.local
+                        ? REX_LOCAL_SOCKET
+                        : "/run/user/1000/rex/server.sock"
+                      : "~/.config/herdr/herdr.sock"
+                  }
+                  invalid={!!errors.socketPath}
                   onChange={(e) => set({ socketPath: e.target.value })}
                 />
               </Field>
@@ -249,6 +290,27 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
     </Dialog>
   );
 }
+
+/** Личный сервер Rex на macOS (на Linux бэкенд берёт $XDG_RUNTIME_DIR/rex/server.sock). */
+const REX_LOCAL_SOCKET = "~/Library/Application Support/rex/server.sock";
+
+function socketHint(mode: DataSourceMode, local: boolean): string {
+  if (mode === "rex") {
+    return local ? "blank → Rex's default socket" : "Rex server.sock path on the remote host";
+  }
+  return local ? "blank → ~/.config/herdr/herdr.sock" : "herdr.sock path on the remote host";
+}
+
+/** Правка поля снимает его ошибку — иначе «Enter an ssh target» висит и после ввода. */
+const FIELD_ERRORS: Partial<Record<keyof FormState, string[]>> = {
+  id: ["id"],
+  host: ["host"],
+  poll: ["poll"],
+  reconnect: ["reconnect"],
+  local: ["host", "socketPath"],
+  socketPath: ["socketPath"],
+  dataSource: ["socketPath"],
+};
 
 /** Серверные ключи (pollInterval/reconnectDelay) → ключи полей формы (poll/reconnect). */
 function mapServerErrors(errors: Record<string, string>): Record<string, string> {

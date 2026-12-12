@@ -299,6 +299,8 @@ components:
           type: string
         socketPath:
           type: string
+        rexGrouping:
+          type: string
     ServerView:
       type: object
       properties:
@@ -323,6 +325,8 @@ components:
         dataSource:
           type: string
         socketPath:
+          type: string
+        rexGrouping:
           type: string
         health:
           type: string

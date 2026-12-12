@@ -30,13 +30,15 @@ export function HostRow({ server: s, cols, onEdit, onRemove, onToggle }: Props) 
         ) : (
           <span className="truncate font-mono text-[12px] text-ink-3">{s.host}</span>
         )}
-        {s.dataSource === "socket" && (
+        {s.dataSource !== "command" && (
           <span className="shrink-0 rounded-[4px] border border-line-strong bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
-            socket
+            {s.dataSource}
           </span>
         )}
       </span>
-      <span className="truncate font-mono text-[12px] text-muted">{s.herdrPath}</span>
+      <span className="truncate font-mono text-[12px] text-muted">
+        {s.dataSource === "rex" ? "—" : s.herdrPath}
+      </span>
       <span className="font-mono text-[12px] text-ink-3">{s.pollInterval}s</span>
       <span className="font-mono text-[12px] text-ink-3">{s.reconnectDelay}s</span>
       <span>

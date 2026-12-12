@@ -86,7 +86,9 @@ export type StreamEvent =
   | { type: "claude_usage"; data: ClaudeUsage };
 
 // Settings / CRUD.
-export type DataSourceMode = "command" | "socket"; // CLI herdr vs прямой unix-сокет
+export type DataSourceMode = "command" | "socket" | "rex"; // CLI herdr | unix-сокет herdr | API терминала Rex
+// Только для rex: группа = сессия Rex или каждый агент со своим названием сессии.
+export type RexGrouping = "session" | "agent";
 
 export interface ServerView {
   id: string;
@@ -99,6 +101,7 @@ export interface ServerView {
   local: boolean;
   dataSource: DataSourceMode;
   socketPath: string | null;
+  rexGrouping: RexGrouping;
   health: Health;
   lastUpdate: number | null;
 }
@@ -114,6 +117,7 @@ export interface HostRequest {
   local: boolean;
   dataSource?: DataSourceMode;
   socketPath?: string | null;
+  rexGrouping?: RexGrouping;
 }
 
 export interface ApiErrors {

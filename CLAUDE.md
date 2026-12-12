@@ -16,7 +16,9 @@ backend serves both the REST/SSE API and the built React frontend (via Quinoa) o
 
 ```
 LocalSource (bash -lc, no ssh) ─┐
-SshSource   (1 ssh conn/host) ──┼─► Registry (in-memory, Mutiny broadcast) ─► SSE /api/stream ─► React UI
+SshSource   (1 ssh conn/host) ──┤
+SocketSource (herdr unix sock) ─┤
+RexSource   (Rex WebSocket API)─┼─► Registry (in-memory, Mutiny broadcast) ─► SSE /api/stream ─► React UI
                                  └►                                            REST /api/servers (CRUD, hot-reconnect)
                                      Registry fires CDI FrameApplied ─► TelegramNotifier (blocked/done → Telegram)
 
@@ -33,6 +35,15 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   host on a virtual thread). Two impls differ only in how the process is launched:
   `SshSource` (`ssh …`) and `LocalSource` (`bash -lc …`, current user, no ssh).
   `SourceManager` starts/stops/restarts one per host (hot (re)connect).
+  `dataSource` picks the impl: `COMMAND` → Local/Ssh, `SOCKET` → `SocketSource` (herdr socket
+  API), `REX` → `RexSource` — the **Rex** terminal, not herdr: one persistent WebSocket
+  (`/api/control`, `rex.control.v1`, API rev 31) on Rex's unix socket (`RexTransport`: local
+  UDS or `ssh … socat`), hand-rolled `WebSocketClient` (JDK's only does TCP). Subscribes with
+  `session.attach_all(event_scope=all)`; relevant events only trigger a throttled re-snapshot
+  (`session.list` → `session.view` → terminal `program_status`, then `title`/`process` for
+  agents). `RexSnapshotMapper`: session→workspace, window→tab, block→pane, block with an
+  OSC 7501 record→agent; ids shortened to `s-/w-/t-<uuid tail>`. `rexGrouping=AGENT` instead
+  makes one workspace per agent (label = its terminal title, row title = status `msg`).
 - **Registry** — single source of truth (in-memory `ConcurrentHashMap` + Mutiny
   `BroadcastProcessor`); emits `snapshot` / `host_update` / `host_remove`. For the
   quota it keeps the latest reading **per source** and publishes the most recently
@@ -93,6 +104,11 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   in `frontend/src/lib/theme.ts` — single source; reuse them, don't duplicate hexes.
 - `herdr` here (0.7.4) **emits JSON without `--json`** — the remote frame command must
   NOT pass `--json`.
+- Rex: never shell out to `rex` — the protocol contract is the server's own `GET /llms.txt`
+  and `rex api describe <method> --json`. Rex keeps the connection open (unlike herdr) and
+  runs requests concurrently — match responses by `id`. Agent cwd comes from the terminal's
+  `process` (foreground cwd), not `pwd`: only shells report OSC 7. A remote Rex host has no
+  default socket path (depends on its server mode) — `socketPath` is required.
 - Claude quota **only advances while a Claude Code session is running**. With no session
   open the newest reading just ages — model that as `STALE` with a visible `capturedAt`,
   never as 0 %.
@@ -150,6 +166,8 @@ Backend: `usage/{ClaudeUsage,ClaudeUsageConfig,ClaudeUsageReader,UsageSeverity,U
 ClaudeCredential,KeychainCredentialSource,FileCredentialSource,ChainedCredentialSource,
 ClaudeCliVersion,PullOutcome}.java`,
 `source/{Source,AbstractHerdrSource,SshSource,LocalSource,SourceManager}.java`,
+`source/{SocketSource,SocketDuplex,HerdrProtocol,HerdrSnapshotMapper}.java` (herdr socket),
+`source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,WebSocketClient}.java` (Rex),
 `Registry.java`, `FrameApplied.java`, `HostStore.java`, `HostsConfig.java`,
 `http/{StreamResource,ServersResource,ClaudeUsageResource,SnapshotResource}.java`,
 `model/{Model,HostDef}.java`,
