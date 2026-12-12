@@ -32,6 +32,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
             Model.StreamEvent.class,
             Model.Health.class,
             DataSource.class,
+            com.payneteasy.herdrwatch.model.RexGrouping.class,
             HostDef.class,
             HostStore.StateFile.class,
             ServersResource.HostRequest.class,

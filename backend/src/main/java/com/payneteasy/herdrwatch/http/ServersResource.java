@@ -4,6 +4,7 @@ import com.payneteasy.herdrwatch.HostStore;
 import com.payneteasy.herdrwatch.Registry;
 import com.payneteasy.herdrwatch.model.DataSource;
 import com.payneteasy.herdrwatch.model.HostDef;
+import com.payneteasy.herdrwatch.model.RexGrouping;
 import com.payneteasy.herdrwatch.model.Model.Health;
 import com.payneteasy.herdrwatch.model.Model.HostState;
 import com.payneteasy.herdrwatch.source.SourceManager;
@@ -53,8 +54,9 @@ public class ServersResource {
             Boolean enabled,
             String sshExtraOpts,
             Boolean local,
-            String dataSource,   // "command" | "socket" (лениво парсится, дефолт command)
-            String socketPath
+            String dataSource,   // "command" | "socket" | "rex" (лениво парсится, дефолт command)
+            String socketPath,
+            String rexGrouping   // "session" | "agent" (только для rex, дефолт session)
     ) {}
 
     /** Выходной DTO для Settings: конфиг + живой health. */
@@ -67,8 +69,9 @@ public class ServersResource {
             boolean enabled,
             String sshExtraOpts,
             boolean local,
-            String dataSource,   // "command" | "socket"
+            String dataSource,   // "command" | "socket" | "rex"
             String socketPath,
+            String rexGrouping,  // "session" | "agent"
             String health,
             Long lastUpdate
     ) {}
@@ -141,6 +144,7 @@ public class ServersResource {
                 d.id(), d.host(), d.herdrPath(),
                 d.pollInterval(), d.reconnectDelay(), d.enabled(), d.sshExtraOpts(), d.local(),
                 d.dataSource().name().toLowerCase(), d.socketPath(),
+                d.rexGrouping().name().toLowerCase(),
                 health, lastUpdate
         );
     }
@@ -156,7 +160,7 @@ public class ServersResource {
         String socketPath = blank(r.socketPath()) ? null : r.socketPath().trim();
         return new HostDef(id, host, herdrPath,
                 r.pollInterval(), r.reconnectDelay(), enabled, sshExtra, local,
-                dataSource, socketPath);
+                dataSource, socketPath, RexGrouping.parse(r.rexGrouping()));
     }
 
     /** Валидация в «голосе интерфейса» — тексты совпадают с формой из макета. */
@@ -176,6 +180,10 @@ public class ServersResource {
         }
         if (r.reconnectDelay() == null || r.reconnectDelay() < 1) {
             e.put("reconnectDelay", "Use a positive whole number");
+        }
+        // у удалённого Rex нет угадываемого пути: он зависит от режима сервера на той машине
+        if (DataSource.parse(r.dataSource()) == DataSource.REX && !local && blank(r.socketPath())) {
+            e.put("socketPath", "Enter the Rex server socket path on that host");
         }
         return e;
     }

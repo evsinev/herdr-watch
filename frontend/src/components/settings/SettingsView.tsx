@@ -69,6 +69,7 @@ export function SettingsView({
         local: s.local,
         dataSource: s.dataSource,
         socketPath: s.socketPath,
+        rexGrouping: s.rexGrouping,
       });
     } finally {
       await refetch();

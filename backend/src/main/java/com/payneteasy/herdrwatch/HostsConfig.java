@@ -1,6 +1,7 @@
 package com.payneteasy.herdrwatch;
 
 import com.payneteasy.herdrwatch.model.DataSource;
+import com.payneteasy.herdrwatch.model.RexGrouping;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
@@ -48,11 +49,15 @@ public interface HostsConfig {
         /** Необязательный override опций ssh (иначе берутся дефолтные). */
         Optional<String> sshExtraOpts();
 
-        /** Способ получения данных: COMMAND (CLI, дефолт) или SOCKET (прямой unix-сокет herdr). */
+        /** Способ получения данных: COMMAND (CLI herdr, дефолт), SOCKET (unix-сокет herdr) или REX (API терминала Rex). */
         @WithDefault("COMMAND")
         DataSource dataSource();
 
         /** Путь к herdr.sock для socket-режима (иначе HERDR_SOCKET_PATH/дефолт). */
         Optional<String> socketPath();
+
+        /** Только для REX: группы по сессиям Rex (SESSION) или по агентам (AGENT). */
+        @WithDefault("SESSION")
+        RexGrouping rexGrouping();
     }
 }

@@ -71,8 +71,11 @@ public class SourceManager {
         log.info("started {} source for {} ({})", label(host), host.id(), host.host());
     }
 
-    /** Выбор реализации источника по (dataSource × local): command→Local/Ssh, socket→SocketSource. */
+    /** Выбор реализации источника по (dataSource × local): command→Local/Ssh, socket→SocketSource, rex→RexSource. */
     private Source newSource(HostDef host) {
+        if (host.dataSource() == DataSource.REX) {
+            return new RexSource(host, registry);
+        }
         if (host.dataSource() == DataSource.SOCKET) {
             return new SocketSource(host, registry);
         }
@@ -80,6 +83,7 @@ public class SourceManager {
     }
 
     private static String label(HostDef host) {
+        if (host.dataSource() == DataSource.REX) return host.local() ? "local-rex" : "ssh-rex";
         boolean socket = host.dataSource() == DataSource.SOCKET;
         if (host.local()) return socket ? "local-socket" : "local";
         return socket ? "ssh-socket" : "ssh";

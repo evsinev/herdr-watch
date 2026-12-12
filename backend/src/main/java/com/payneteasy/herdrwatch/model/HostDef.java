@@ -20,12 +20,22 @@ public record HostDef(
         boolean enabled,
         String sshExtraOpts,     // nullable — необязательный override опций ssh
         boolean local,           // true — читать локальный herdr без ssh
-        DataSource dataSource,   // command (CLI, дефолт) | socket (прямой unix-сокет herdr)
-        String socketPath        // nullable — путь к herdr.sock для socket-режима (иначе дефолт)
+        DataSource dataSource,   // command (CLI, дефолт) | socket (unix-сокет herdr) | rex
+        String socketPath,       // nullable — путь к сокету для socket/rex (иначе дефолт)
+        RexGrouping rexGrouping  // только для rex: группировать по сессии Rex или по агенту
 ) {
-    /** Нормализуем: старые state-файлы без поля дадут null → трактуем как COMMAND. */
+    /** Нормализуем: старые state-файлы без полей дадут null → COMMAND / SESSION. */
     public HostDef {
         if (dataSource == null) dataSource = DataSource.COMMAND;
+        if (rexGrouping == null) rexGrouping = RexGrouping.SESSION;
+    }
+
+    /** Хост без настроек Rex (группировка по сессии). */
+    public HostDef(String id, String host, String herdrPath, int pollInterval, int reconnectDelay,
+                   boolean enabled, String sshExtraOpts, boolean local, DataSource dataSource,
+                   String socketPath) {
+        this(id, host, herdrPath, pollInterval, reconnectDelay, enabled, sshExtraOpts, local,
+                dataSource, socketPath, RexGrouping.SESSION);
     }
 
     /** Собрать из bootstrap-записи application.yaml. */
@@ -40,7 +50,8 @@ public record HostDef(
                 h.sshExtraOpts().orElse(null),
                 h.local(),
                 h.dataSource(),
-                h.socketPath().orElse(null)
+                h.socketPath().orElse(null),
+                h.rexGrouping()
         );
     }
 }

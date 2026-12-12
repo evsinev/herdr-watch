@@ -6,11 +6,14 @@ package com.payneteasy.herdrwatch.model;
  * <ul>
  *   <li>{@link #COMMAND} — spawn CLI herdr (bash/ssh + jq), как исторически. Дефолт и fallback.</li>
  *   <li>{@link #SOCKET}  — прямое подключение к unix-сокету herdr (socket API, NDJSON), без subprocess/jq.</li>
+ *   <li>{@link #REX}     — не herdr, а терминал Rex: его управляющий API (WebSocket на unix-сокете
+ *       сервера Rex), без запуска CLI {@code rex}. См. {@code source/RexSource}.</li>
  * </ul>
  */
 public enum DataSource {
     COMMAND,
-    SOCKET;
+    SOCKET,
+    REX;
 
     /** Лениво распарсить значение из REST/JSON: null/пустое/неизвестное → {@link #COMMAND}. */
     public static DataSource parse(String s) {
