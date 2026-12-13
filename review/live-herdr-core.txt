@@ -1,0 +1,18 @@
+# herdr-core (движок herdr app, hc 0.1.14) — проверка только через API ядра, только свой тестовый терминал, 2026-12-13
+# herdr-watch на :8092, изолированный home + ссылка на ~/.claude; хост core (herdr_core, local, сокет ~/.local/state/herdr-core/default/default.sock).
+
+POST /api/servers core → herdr_core, store local; health CONNECTED; лог: "connected to herdr-core — 2 space(s), 2 agent(s)".
+Сессии пользователя (только чтение):
+  9680cade ACTIVE done confirmed paynet-18 apple /Users/esinev/svn/paynet-18 [('core','HERDR_CORE','t9',True,True)]
+  04ee2560 ACTIVE done confirmed herdr-app /Users/esinev/.config/herdr-app [('core','HERDR_CORE','t4',True,True)]
+  (session id — из ~/.claude/sessions/<pid>.json, прочитанного через file.read ядра; pid и cwd совпали)
+Тест: terminal.run {argv:["claude"], cwd:<scratchpad>/hw-test-core, no_parent, no_notify, labels:{hw-test:1}} → t12;
+  terminal.keys down/enter (доверие к пустой тестовой папке); terminal.send "Remember the code word CORE-8K3M…" → done.
+GET /api/sessions?q=hw-test-core → 917610e3-… ACTIVE done a9d6bf68-3bf3-4f3c-870b-576badebcf92 confirmed [('core','HERDR_CORE','t12',True,True)]
+GET /preview?lines=4 → экран Claude (terminal.read).
+POST /archive?backup=true → HTTP 200 ARCHIVED backup=True args=[]; terminal.list {hw-test:1} → [] (kill + rm).
+POST /restore {"host":"core"} → 202 → ACTIVE [('core','HERDR_CORE','t13',True)];
+  terminal.get t13 → argv ['claude','--resume','a9d6bf68-…'], labels {'herdr-watch.restored':'1'}.
+вопрос «какое кодовое слово?» → последняя реплика ассистента в транскрипте: "text":"CORE-8K3M".
+уборка: archive?backup=false → 200; DELETE → 204; terminal.list {hw-test:1} → [], {herdr-watch.restored:1} → [];
+  живые терминалы после: ['t4','t6','t9','t11'] — как до теста; копий транскриптов: 0.

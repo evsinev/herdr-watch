@@ -1,0 +1,12 @@
+{"hidden_finished":4,"terminals":[
+ {"address":"t4","argv":["/bin/zsh"],"cwd":"/Users/esinev","foreground":{"argv":["claude"],"cwd":"/Users/esinev/.config/herdr-app","name":"2.1.346","pid":76773},
+  "labels":{"herdr.space":"spd37cae25b99771bb2fa99832b08a6084","herdr.tab":"tb44df2cc50f5a9e04fe840059e46609a5","where":"herdr-app / 1"},
+  "state":"live","status":{"app":"claude-code","state":"done"},"title":"Настройка цветов rex для mc","turn":13},
+ {"address":"t6","argv":["/bin/zsh"],"cwd":"/Users/esinev/.config/herdr-app","foreground":{"argv":["-zsh"],"cwd":"/Users/esinev/.config/herdr-app","name":"zsh","pid":80001},
+  "labels":{"herdr.space":"spd37cae25b99771bb2fa99832b08a6084","herdr.tab":"tb0000","where":"herdr-app / mc"},"state":"live","turn":0},
+ {"address":"t9","argv":["/bin/zsh"],"cwd":"/Users/esinev/.config/herdr-app","foreground":{"argv":["claude"],"cwd":"/Users/esinev/svn/paynet-18","name":"2.1.346","pid":54454},
+  "labels":{"herdr.space":"sp248bb2f342877ceec3e91195d3917e24","herdr.tab":"tbeca7e0c53e02fd3d177d364b11c80e79","where":"paynet-18 apple / 1"},
+  "records":{"aa1c4e0aa53fd2082":{"app":"claude-code","state":"working","title":"Verify codex findings on MR 14169"}},
+  "state":"live","status":{"app":"claude-code","state":"working"},"title":"Verify codex findings on MR 14169"},
+ {"address":"t2","argv":["claude"],"cwd":"/tmp","foreground":null,"labels":{},"state":"finished","status":{"app":"claude-code","state":"done"}}
+]}

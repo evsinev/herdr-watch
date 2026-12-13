@@ -33,7 +33,7 @@ export function HostRow({ server: s, cols, onEdit, onRemove, onToggle, onConfirm
         )}
         {s.dataSource !== "command" && (
           <span className="shrink-0 rounded-[4px] border border-line-strong bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
-            {s.dataSource}
+            {s.dataSource === "herdr_core" ? "herdr-core" : s.dataSource}
           </span>
         )}
         <span

@@ -283,7 +283,7 @@ camelCase):
 | `enabled` | `true` | whether to connect this host |
 | `local` | `false` | read the **local** `herdr` directly (current user, no SSH); `host` is just a label then |
 | `ssh-extra-opts` / `sshExtraOpts` | — | optional extra `ssh` flags |
-| `data-source` / `dataSource` | `COMMAND` | `COMMAND` — herdr CLI; `SOCKET` — herdr's unix socket; `REX` — the Rex terminal's server API (see below) |
+| `data-source` / `dataSource` | `COMMAND` | `COMMAND` — herdr CLI; `SOCKET` — herdr's unix socket; `REX` — the Rex terminal's server API (see below); `HERDR_CORE` — herdr-core, the herdr app's engine: JSON-RPC on its socket (`~/.local/state/herdr-core/default/default.sock` by default), never the `hc` CLI |
 | `socket-path` / `socketPath` | — | socket for `SOCKET`/`REX`; blank → the default for a local host |
 | `rex-grouping` / `rexGrouping` | `SESSION` | `REX` only: a group per Rex session, or `AGENT` — a group per agent (see below) |
 | `rex-status-emoji` / `rexStatusEmoji` | `false` | `REX` only: put the agent's status emoji at the start of the Rex window label (see below) |
@@ -366,7 +366,7 @@ How it works:
 |---|---|---|
 | herdr TUI (`COMMAND`, `SOCKET` hosts) | yes (id reported by herdr) | **yes** |
 | Rex (`REX` hosts) | yes (id from the restart command Claude reports) | **yes** — archive closes the agent's block; restore opens a new Rex session running the command directly |
-| herdr-core (`hc`) | not yet | not yet (501) |
+| herdr-core (`HERDR_CORE` hosts — the herdr app's engine, `hc`) | yes (id from the `~/.claude/sessions/<pid>.json` Claude Code writes, read through the core's API) | **yes** — archive ends the agent's terminal; restore starts a new one running the command directly |
 
 **Keep the transcripts.** Claude Code deletes transcripts older than `cleanupPeriodDays`
 (30 by default), and without the transcript a conversation cannot be resumed. herdr-watch keeps a

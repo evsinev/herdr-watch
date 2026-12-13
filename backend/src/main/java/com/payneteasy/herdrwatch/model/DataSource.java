@@ -13,13 +13,15 @@ package com.payneteasy.herdrwatch.model;
 public enum DataSource {
     COMMAND,
     SOCKET,
-    REX;
+    REX,
+    /** herdr-core ({@code hc}, движок herdr app): JSON-RPC 2.0 на его unix-сокете, без CLI. */
+    HERDR_CORE;
 
     /** Лениво распарсить значение из REST/JSON: null/пустое/неизвестное → {@link #COMMAND}. */
     public static DataSource parse(String s) {
         if (s == null || s.isBlank()) return COMMAND;
         try {
-            return valueOf(s.trim().toUpperCase());
+            return valueOf(s.trim().toUpperCase().replace('-', '_'));
         } catch (IllegalArgumentException e) {
             return COMMAND;
         }

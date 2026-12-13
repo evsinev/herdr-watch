@@ -105,7 +105,8 @@ describe("action availability", () => {
     expect(archiveBlock(session({ placements: [placement({ confirmed: false })] }))).toMatch(/not confirmed/);
     expect(archiveBlock(session({ placements: [placement(), placement({ paneId: "w2:p1" })] }))).toMatch(/2 places/);
     expect(archiveBlock(session({ placements: [placement({ backend: "REX" })] }))).toBeNull();
-    expect(archiveBlock(session({ placements: [placement({ backend: "HERDR_CORE" })] }))).toMatch(/herdr-core cannot/);
+    expect(archiveBlock(session({ placements: [placement({ backend: "HERDR_CORE" })] }))).toBeNull();
+    expect(archiveBlock(session({ placements: [placement({ backend: "SOMETHING_NEW" })] }))).toMatch(/cannot archive/);
     expect(archiveBlock(session({ placements: [] }))).toMatch(/not open anywhere/);
     expect(archiveBlock(session({ cwd: null }))).toMatch(/directory/);
     // разрешено только idle/done: неизвестный статус — не свободен

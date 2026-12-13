@@ -17,7 +17,7 @@ public class AgentBackends {
     @Inject SourceManager sourceManager;
 
     private final AgentBackend herdrTui = new HerdrTuiBackend();
-    private final AgentBackend herdrCore = new NotImplementedBackend("HERDR_CORE", "herdr-core");
+    private final AgentBackend herdrCore = new HerdrCoreBackend();
     private AgentBackend rex = new RexBackend(id -> Optional.empty());
 
     @PostConstruct
@@ -27,7 +27,11 @@ public class AgentBackends {
     }
 
     public AgentBackend forHost(HostDef host) {
-        return host.dataSource() == DataSource.REX ? rex : herdrTui;
+        return switch (host.dataSource()) {
+            case REX -> rex;
+            case HERDR_CORE -> herdrCore;
+            default -> herdrTui;
+        };
     }
 
     public AgentBackend byName(String name) {

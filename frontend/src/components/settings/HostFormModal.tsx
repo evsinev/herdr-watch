@@ -168,13 +168,14 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
                 onChange={(e) => {
                   const mode = e.target.value as DataSourceMode;
                   // Rex обычно смотрят на этой же машине: новый хост сразу делаем local
-                  set(mode === "rex" && !editing ? { dataSource: mode, local: true } : { dataSource: mode });
+                  set((mode === "rex" || mode === "herdr_core") && !editing ? { dataSource: mode, local: true } : { dataSource: mode });
                 }}
                 className="h-9 w-full rounded-md border border-line-strong bg-field px-3 font-mono text-[13px] text-ink transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <option value="command">command — spawn herdr CLI (bash/ssh + jq)</option>
                 <option value="socket">socket — connect to herdr's unix socket directly</option>
                 <option value="rex">rex — Rex terminal, via its server API</option>
+                <option value="herdr_core">herdr-core — herdr app (hc), via its API</option>
               </select>
             </Field>
 
@@ -184,7 +185,7 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
                 onCheckedChange={(v) => set({ local: v })}
               />
               <span className="font-sans text-[12.5px] text-ink-2">
-                local — {form.dataSource === "rex" ? "Rex" : "herdr"} on this machine (no SSH)
+                local — {RUNTIME_NAME[form.dataSource]} on this machine (no SSH)
               </span>
             </label>
 
@@ -192,7 +193,9 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
               <div className="rounded-md border border-accent/30 bg-accent/[0.06] px-3 py-2 font-sans text-[12px] leading-relaxed text-ink-3">
                 {form.dataSource === "rex"
                   ? "Connects straight to the Rex server running on this machine, as your user — no SSH, no host to fill in."
-                  : "Reads the herdr session of the user running herdr-watch on this machine — no SSH, no host to fill in."}
+                  : form.dataSource === "herdr_core"
+                    ? "Connects straight to herdr-core (the herdr app's engine) on this machine, as your user — no SSH, no host to fill in."
+                    : "Reads the herdr session of the user running herdr-watch on this machine — no SSH, no host to fill in."}
               </div>
             ) : (
               <Field label="host" hint="ssh alias or user@host" error={errors.host}>
@@ -253,7 +256,9 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
                       ? form.local
                         ? REX_LOCAL_SOCKET
                         : "/run/user/1000/rex/server.sock"
-                      : "~/.config/herdr/herdr.sock"
+                      : form.dataSource === "herdr_core"
+                        ? HERDR_CORE_SOCKET
+                        : "~/.config/herdr/herdr.sock"
                   }
                   invalid={!!errors.socketPath}
                   onChange={(e) => set({ socketPath: e.target.value })}
@@ -331,7 +336,18 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
 /** Личный сервер Rex на macOS (на Linux бэкенд берёт $XDG_RUNTIME_DIR/rex/server.sock). */
 const REX_LOCAL_SOCKET = "~/Library/Application Support/rex/server.sock";
 
+/** Сокет herdr-core той же учётки (сессия hc «default») — и локально, и на удалённой машине. */
+const HERDR_CORE_SOCKET = "~/.local/state/herdr-core/default/default.sock";
+
+const RUNTIME_NAME: Record<DataSourceMode, string> = {
+  command: "herdr",
+  socket: "herdr",
+  rex: "Rex",
+  herdr_core: "herdr-core",
+};
+
 function socketHint(mode: DataSourceMode, local: boolean): string {
+  if (mode === "herdr_core") return "blank → herdr-core's default socket";
   if (mode === "rex") {
     return local ? "blank → Rex's default socket" : "Rex server.sock path on the remote host";
   }
