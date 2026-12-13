@@ -79,8 +79,10 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   (env-driven). `NativeReflectionConfig` registers records for Jackson in native.
 - **Frontend** (`frontend/src/`): Vite + React + TS + Tailwind + shadcn/ui (Radix).
   One `EventSource("/api/stream")` (`hooks/useSse.ts`) drives Monitor & Compact;
-  Settings uses REST. Views: `components/{monitor,compact,settings}/`, shared
-  `Header`. Derivations/tokens in `lib/{types,theme,sort,api,prefs}.ts`.
+  Settings uses REST. Every screen is a URL route (React Router, `App.tsx`):
+  `/` and `/agents` → `/monitor`, `/compact`, `/compact/full` (kiosk: no header — keep it),
+  `/settings`, `/sessions`; Quinoa's SPA routing serves `index.html` for them.
+  Views: `components/{monitor,compact,settings,sessions}/`, shared `Header` (`NavLink`s). Derivations/tokens in `lib/{types,theme,sort,api,prefs}.ts`.
 
 ## Commands (run from `backend/` unless noted)
 
@@ -158,6 +160,10 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
 
 ## Gotchas
 
+- Backend tests run with `user.home=target/test-home` (surefire in `pom.xml`): without it
+  `@QuarkusTest` reads the operator's real `~/.config/herdr-watch/hosts.json` and connects to
+  live herdr/Rex. Never test against live sessions — only a session created for the test.
+
 - `ssh <host>` may log in as a **different unix user** than the interactive one, so an
   ssh host shows that account's herdr — that's why a `local` (no-ssh) source exists to
   read the current user's session.
@@ -166,6 +172,22 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   `-Dquarkus.log.file.enable=true -Dquarkus.log.file.path=…`.
 - A stale `java -jar …` and `./mvnw quarkus:dev` can **both** bind :8080 (wildcard vs
   localhost) and requests race between them — kill stragglers before testing.
+
+## Цикл работы (codex)
+
+Спецификация главнее плана, план главнее удобства. Текущее изменение —
+`openspec/changes/add-session-archive/` (спеки, `design.md`, `tasks.md`, журнал `journal.md`).
+
+1. Реализовать раздел `tasks.md`, прогнать тесты — зелёные.
+2. Ревью: `scripts/review-step.sh <N> "<что делалось, где, что проверено>"` → `review/round-N.md`.
+   Первая строка — «идти можно» / «идти нельзя».
+3. Находки: принять и исправить либо отклонить с причиной в «Отклонённые замечания» журнала;
+   записать раунд в «Журнал раундов».
+4. Отметить `[x]` в `tasks.md`, коммит, остановиться и сказать, что проверить руками.
+
+Рецензия плана — `scripts/review-doc.sh <N> openspec/changes/add-session-archive/design.md` →
+`plan/design-round-N-review.md`; совет — `scripts/ask.sh <имя> "<вопрос>"` → `review/ask-<имя>.md`.
+Не больше 10 раундов на документ или шаг. Рецензент — codex; `REVIEWER=grok` — только при лимите codex.
 
 ## Key files
 
