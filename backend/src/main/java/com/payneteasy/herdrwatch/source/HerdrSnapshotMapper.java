@@ -1,5 +1,9 @@
 package com.payneteasy.herdrwatch.source;
 
+import com.payneteasy.herdrwatch.model.Model.SessionRef;
+import com.payneteasy.herdrwatch.sessions.SessionRefs;
+import com.payneteasy.herdrwatch.source.HerdrProtocol.AgentSessionRec;
+
 import com.payneteasy.herdrwatch.model.Model.AgentInfo;
 import com.payneteasy.herdrwatch.model.Model.WorkspaceInfo;
 import com.payneteasy.herdrwatch.model.Model.WorktreeInfo;
@@ -43,8 +47,16 @@ final class HerdrSnapshotMapper {
                 a.tabId(),
                 a.paneId(),
                 a.focused(),
-                a.cwd()
+                a.cwd(),
+                session(a)
         );
+    }
+
+    /** Разговор агента: herdr сам знает текущую сессию → confirmed (см. SessionRefs). */
+    static SessionRef session(AgentRec a) {
+        AgentSessionRec s = a.agentSession();
+        if (s == null) return null;
+        return SessionRefs.fromHerdr(s.agent() != null ? s.agent() : a.agent(), s.kind(), s.value());
     }
 
     /** WorktreeRec → WorktreeInfo. */

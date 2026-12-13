@@ -1,5 +1,6 @@
 package com.payneteasy.herdrwatch.source;
 
+import com.payneteasy.herdrwatch.model.Model;
 import com.payneteasy.herdrwatch.model.Model.AgentInfo;
 import com.payneteasy.herdrwatch.model.Model.WorkspaceInfo;
 import com.payneteasy.herdrwatch.model.Model.WorktreeInfo;
@@ -42,7 +43,9 @@ class HerdrSnapshotMapperTest {
                 {"agent":"claude","agent_status":"working","cwd":"/x","focused":true,
                  "foreground_cwd":"/x","pane_id":"wA:p1","revision":7,"tab_id":"wA:t1",
                  "terminal_id":"term_1","terminal_title":"✳ fix bug",
-                 "terminal_title_stripped":"fix bug","workspace_id":"wA"},
+                 "terminal_title_stripped":"fix bug","workspace_id":"wA",
+                 "agent_session":{"agent":"claude","kind":"id","source":"herdr:claude",
+                                  "value":"21516b77-75b7-44b1-8001-f2336e90b88d"}},
                 {"agent":"codex","agent_status":"idle","cwd":"/y","focused":false,
                  "pane_id":"wB:p1","tab_id":"wB:t1","terminal_title_stripped":"","workspace_id":"wB"}
               ]
@@ -71,6 +74,10 @@ class HerdrSnapshotMapperTest {
         assertEquals("wA:p1", a.paneId());
         assertTrue(a.focused());
         assertEquals("/x", a.cwd());
+        // agent_session живого herdr 0.8.2 → подтверждённая ссылка на разговор
+        assertEquals(new Model.SessionRef("claude", "id", "21516b77-75b7-44b1-8001-f2336e90b88d",
+                Model.SessionRef.CONFIRMED), a.session());
+        assertNull(agents.get(1).session(), "без agent_session разговора нет");
 
         // пустой terminal_title_stripped → подпись падает на pane_id
         assertEquals("wB:p1", agents.get(1).title());

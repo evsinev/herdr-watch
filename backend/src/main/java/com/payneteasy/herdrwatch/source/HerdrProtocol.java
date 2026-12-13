@@ -28,6 +28,7 @@ import java.util.List;
         HerdrProtocol.WorktreeParams.class,
         HerdrProtocol.WorkspaceRec.class,
         HerdrProtocol.AgentRec.class,
+        HerdrProtocol.AgentSessionRec.class,
         HerdrProtocol.WorktreeRec.class,
         HerdrProtocol.Subscription.class,
         HerdrProtocol.EventsSubscribeParams.class,
@@ -104,8 +105,12 @@ final class HerdrProtocol {
             @JsonProperty("pane_id") String paneId,
             @JsonProperty("tab_id") String tabId,
             @JsonProperty("terminal_title_stripped") String terminalTitleStripped,
-            @JsonProperty("workspace_id") String workspaceId
+            @JsonProperty("workspace_id") String workspaceId,
+            @JsonProperty("agent_session") AgentSessionRec agentSession   // nullable
     ) {}
+
+    /** herdr {@code agent_session}: {agent, kind: id|path, source, value}. */
+    record AgentSessionRec(String agent, String kind, String source, String value) {}
 
     record WorktreeRec(
             String path,

@@ -1,5 +1,8 @@
 package com.payneteasy.herdrwatch.source;
 
+import com.payneteasy.herdrwatch.model.Model.SessionRef;
+import com.payneteasy.herdrwatch.sessions.SessionRefs;
+
 import com.payneteasy.herdrwatch.Registry;
 import com.payneteasy.herdrwatch.model.HostDef;
 import com.payneteasy.herdrwatch.model.Model.Health;
@@ -208,7 +211,11 @@ public abstract class AbstractHerdrSource implements Source {
                         + " reachable but herdr returned no data — " + troubleshoot());
             }
 
-            registry.applyFrame(cfg.id(), ts, ws, ag, herdrOk);
+            // полный кадр — оба ответа содержат свои списки (иначе «неизвестно», а не «пусто»)
+            boolean complete = herdrOk
+                    && wsNode.path("result").path("workspaces").isArray()
+                    && agNode.path("result").path("agents").isArray();
+            registry.applyFrame(cfg, ts, ws, ag, herdrOk, complete);
         } catch (Exception e) {
             // частичная/битая строка — не трогаем состояние (как jq 2>/dev/null)
             log.debug("[{}] bad frame: {}", cfg.id(), e.toString());
@@ -294,11 +301,21 @@ public abstract class AbstractHerdrSource implements Source {
                         text(a, "tab_id"),
                         paneId,
                         a.path("focused").asBoolean(false),
-                        text(a, "cwd")
+                        text(a, "cwd"),
+                        session(a)
                 ));
             }
         }
         return out;
+    }
+
+    /** herdr {@code agent_session} → ссылка на разговор (confirmed), см. {@link SessionRefs}. */
+    static SessionRef session(JsonNode agent) {
+        JsonNode s = agent.get("agent_session");
+        if (s == null || !s.isObject()) return null;
+        String kind = text(agent, "agent");
+        String a = text(s, "agent");
+        return SessionRefs.fromHerdr(a != null ? a : kind, text(s, "kind"), text(s, "value"));
     }
 
     /** Достаёт первое непустое строковое поле из перечисленных имён. */

@@ -32,6 +32,7 @@ interface FormState {
   socketPath: string;
   rexGrouping: RexGrouping;
   rexStatusEmoji: boolean;
+  sessionStore: string;
 }
 
 const DEFAULTS: FormState = {
@@ -46,6 +47,7 @@ const DEFAULTS: FormState = {
   socketPath: "",
   rexGrouping: "session",
   rexStatusEmoji: false,
+  sessionStore: "",
 };
 
 export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
@@ -69,6 +71,7 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
         socketPath: editing.socketPath ?? "",
         rexGrouping: editing.rexGrouping ?? "session",
         rexStatusEmoji: editing.rexStatusEmoji ?? false,
+        sessionStore: editing.sessionStore ?? "",
       });
     } else {
       setForm(DEFAULTS);
@@ -97,6 +100,8 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
       e.reconnect = "Use a positive whole number";
     if (form.dataSource === "rex" && !form.local && !form.socketPath.trim())
       e.socketPath = "Enter the Rex server socket path on that host";
+    if (form.sessionStore.trim() && !SESSION_STORE.test(form.sessionStore.trim()))
+      e.sessionStore = "Use letters, digits, . _ : - (up to 64)";
     return e;
   };
 
@@ -120,6 +125,7 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
         form.dataSource !== "command" ? form.socketPath.trim() || null : null,
       rexGrouping: form.rexGrouping,
       rexStatusEmoji: form.dataSource === "rex" && form.rexStatusEmoji,
+      sessionStore: form.sessionStore.trim() || null,
     };
     try {
       if (editing) await updateServer(editing.id, req);
@@ -255,6 +261,19 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
               </Field>
             )}
 
+            <Field
+              label="session store"
+              hint="hosts with the same store share conversations: archive in one, restore in another"
+              error={errors.sessionStore}
+            >
+              <Input
+                value={form.sessionStore}
+                placeholder={form.local ? "local" : `host:${form.id.trim() || "<id>"}`}
+                invalid={!!errors.sessionStore}
+                onChange={(e) => set({ sessionStore: e.target.value })}
+              />
+            </Field>
+
             <div className="flex gap-3">
               <Field className="flex-1" label="poll interval (s)" error={errors.poll}>
                 <Input
@@ -328,7 +347,11 @@ const FIELD_ERRORS: Partial<Record<keyof FormState, string[]>> = {
   local: ["host", "socketPath"],
   socketPath: ["socketPath"],
   dataSource: ["socketPath"],
+  sessionStore: ["sessionStore"],
 };
+
+/** Имя хранилища сессий — как на сервере (HostDef.SESSION_STORE). */
+const SESSION_STORE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 
 /** Серверные ключи (pollInterval/reconnectDelay) → ключи полей формы (poll/reconnect). */
 function mapServerErrors(errors: Record<string, string>): Record<string, string> {

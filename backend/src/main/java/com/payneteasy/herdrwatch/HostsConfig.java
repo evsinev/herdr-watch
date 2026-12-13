@@ -66,5 +66,11 @@ public interface HostsConfig {
          */
         @WithDefault("false")
         boolean rexStatusEmoji();
+
+        /**
+         * Хранилище сессий (машина + пользователь + ~/.claude). Не задано: local для локальных
+         * хостов, своё для каждого удалённого. Хосты с одним именем делят записи сессий.
+         */
+        Optional<String> sessionStore();
     }
 }

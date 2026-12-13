@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { deleteServer, getServers, updateServer } from "@/lib/api";
-import type { ServerView } from "@/lib/types";
+import type { HostRequest, ServerView } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { HostRow } from "./HostRow";
 import { HostFormModal } from "./HostFormModal";
@@ -56,22 +56,36 @@ export function SettingsView({
     }
   };
 
+  /** Хост как есть, с правками — для PUT, меняющего одно поле. */
+  const asRequest = (s: ServerView, patch: Partial<HostRequest>): HostRequest => ({
+    id: s.id,
+    host: s.host,
+    herdrPath: s.herdrPath,
+    pollInterval: s.pollInterval,
+    reconnectDelay: s.reconnectDelay,
+    enabled: s.enabled,
+    sshExtraOpts: s.sshExtraOpts,
+    local: s.local,
+    dataSource: s.dataSource,
+    socketPath: s.socketPath,
+    rexGrouping: s.rexGrouping,
+    rexStatusEmoji: s.rexStatusEmoji,
+    sessionStore: s.sessionStore,
+    ...patch,
+  });
+
   const onToggle = async (s: ServerView, enabled: boolean) => {
     try {
-      await updateServer(s.id, {
-        id: s.id,
-        host: s.host,
-        herdrPath: s.herdrPath,
-        pollInterval: s.pollInterval,
-        reconnectDelay: s.reconnectDelay,
-        enabled,
-        sshExtraOpts: s.sshExtraOpts,
-        local: s.local,
-        dataSource: s.dataSource,
-        socketPath: s.socketPath,
-        rexGrouping: s.rexGrouping,
-        rexStatusEmoji: s.rexStatusEmoji,
-      });
+      await updateServer(s.id, asRequest(s, { enabled }));
+    } finally {
+      await refetch();
+    }
+  };
+
+  /** Хост перенастроили: пользователь подтверждает, что это то же хранилище сессий. */
+  const onConfirmStore = async (s: ServerView) => {
+    try {
+      await updateServer(s.id, asRequest(s, { confirmSessionStore: true }));
     } finally {
       await refetch();
     }
@@ -155,6 +169,7 @@ export function SettingsView({
                 onEdit={() => openEdit(s)}
                 onRemove={() => onRemove(s.id)}
                 onToggle={(enabled) => onToggle(s, enabled)}
+                onConfirmStore={() => onConfirmStore(s)}
               />
             ))}
           </div>

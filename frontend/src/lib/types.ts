@@ -21,6 +21,16 @@ export interface AgentInfo {
   paneId: string | null;
   focused: boolean;
   cwd: string | null;
+  // Разговор агента (session id), если источник его знает. Аддитивное поле — старые клиенты
+  // его не читают. confidence: confirmed (herdr) | candidate (из команды перезапуска Rex).
+  session?: SessionRef | null;
+}
+
+export interface SessionRef {
+  agent: string;
+  kind: "id" | "path";
+  id: string;
+  confidence: "confirmed" | "candidate";
 }
 
 export interface WorkspaceInfo {
@@ -103,6 +113,12 @@ export interface ServerView {
   socketPath: string | null;
   rexGrouping: RexGrouping;
   rexStatusEmoji: boolean; // rex: эмодзи статуса агента в начале метки окна Rex
+  // Хранилище сессий (машина + пользователь + ~/.claude). sessionStore — заданное (null —
+  // по умолчанию), effectiveSessionStore — фактическое (local / host:<id> / заданное).
+  sessionStore: string | null;
+  effectiveSessionStore: string;
+  // false — хост перенастроили: архив и восстановление через него закрыты до подтверждения
+  sessionStoreConfirmed: boolean;
   health: Health;
   lastUpdate: number | null;
 }
@@ -120,6 +136,8 @@ export interface HostRequest {
   socketPath?: string | null;
   rexGrouping?: RexGrouping;
   rexStatusEmoji?: boolean;
+  sessionStore?: string | null;
+  confirmSessionStore?: boolean;
 }
 
 export interface ApiErrors {

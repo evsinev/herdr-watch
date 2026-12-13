@@ -74,6 +74,6 @@ public class SshSource extends AbstractHerdrSource {
 
     /** Оборачивает строку в одинарные кавычки для POSIX-шелла, экранируя внутренние `'`. */
     static String singleQuote(String s) {
-        return "'" + s.replace("'", "'\\''") + "'";
+        return Shell.quote(s);
     }
 }

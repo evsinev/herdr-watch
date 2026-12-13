@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ServerView } from "@/lib/types";
-import { healthOf } from "@/lib/theme";
+import { STATUS, badgeStyle, healthOf } from "@/lib/theme";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 
@@ -10,9 +10,10 @@ interface Props {
   onEdit: () => void;
   onRemove: () => void;
   onToggle: (enabled: boolean) => void;
+  onConfirmStore: () => void;
 }
 
-export function HostRow({ server: s, cols, onEdit, onRemove, onToggle }: Props) {
+export function HostRow({ server: s, cols, onEdit, onRemove, onToggle, onConfirmStore }: Props) {
   const [confirm, setConfirm] = useState(false);
   const h = healthOf(s.health);
 
@@ -33,6 +34,26 @@ export function HostRow({ server: s, cols, onEdit, onRemove, onToggle }: Props) 
         {s.dataSource !== "command" && (
           <span className="shrink-0 rounded-[4px] border border-line-strong bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
             {s.dataSource}
+          </span>
+        )}
+        <span
+          className="shrink-0 truncate font-mono text-[10.5px] text-muted-2"
+          title="session store: hosts with the same store share conversations"
+        >
+          store {s.effectiveSessionStore}
+        </span>
+        {!s.sessionStoreConfirmed && (
+          <span className="flex shrink-0 items-center gap-1.5">
+            <span
+              className="rounded-[4px] px-1.5 py-0.5 font-mono text-[10.5px]"
+              style={badgeStyle(STATUS.working.color, 0.35)}
+              title="This host now reaches a different endpoint. Archive and restore through it are off until you confirm it is the same session store."
+            >
+              store unconfirmed
+            </span>
+            <Button size="sm" variant="outline" onClick={onConfirmStore}>
+              confirm
+            </Button>
           </span>
         )}
       </span>

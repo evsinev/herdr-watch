@@ -3,6 +3,7 @@ package com.payneteasy.herdrwatch;
 import com.payneteasy.herdrwatch.model.Model.HostState;
 import com.payneteasy.herdrwatch.model.Model.Health;
 import com.payneteasy.herdrwatch.model.Model.WorkspaceInfo;
+import com.payneteasy.herdrwatch.model.HostDef;
 import com.payneteasy.herdrwatch.model.Model.AgentInfo;
 import com.payneteasy.herdrwatch.model.Model.StreamEvent;
 import com.payneteasy.herdrwatch.usage.ClaudeUsage;
@@ -65,13 +66,37 @@ public class Registry {
     public void applyFrame(String id, Long ts,
                            List<WorkspaceInfo> ws, List<AgentInfo> ag,
                            boolean herdrOk) {
+        applyFrame(id, ts, ws, ag, herdrOk, herdrOk);
+    }
+
+    /**
+     * То же, с явной полнотой кадра: {@code complete=false} — CONNECTED, но какой-то список
+     * не пришёл или вызов по агенту упал; монитор показывает что есть, а архив/восстановление
+     * считают состояние хоста неизвестным (design D12).
+     */
+    public void applyFrame(String id, Long ts,
+                           List<WorkspaceInfo> ws, List<AgentInfo> ag,
+                           boolean herdrOk, boolean complete) {
+        applyFrame(id, null, ts, ws, ag, herdrOk, complete);
+    }
+
+    /** Кадр от источника, запущенного с конфигурацией {@code source} (см. {@link FrameApplied}). */
+    public void applyFrame(HostDef source, Long ts,
+                           List<WorkspaceInfo> ws, List<AgentInfo> ag,
+                           boolean herdrOk, boolean complete) {
+        applyFrame(source.id(), source, ts, ws, ag, herdrOk, complete);
+    }
+
+    private void applyFrame(String id, HostDef source, Long ts,
+                            List<WorkspaceInfo> ws, List<AgentInfo> ag,
+                            boolean herdrOk, boolean complete) {
         HostState[] cap = new HostState[2];   // [prev, updated] — чтобы шлёт событие вне лока
         hosts.computeIfPresent(id, (k, prev) -> {
             Health h = herdrOk ? Health.CONNECTED : Health.DEGRADED;
             // при DEGRADED сохраняем предыдущий снапшот, не затираем пустотой
             List<WorkspaceInfo> newWs = herdrOk ? ws : prev.workspaces();
             List<AgentInfo> newAg = herdrOk ? ag : prev.agents();
-            HostState updated = prev.withFrame(h, ts, newWs, newAg);
+            HostState updated = prev.withFrame(h, ts, newWs, newAg, herdrOk && complete);
             emit("host_update", updated);
             cap[0] = prev;
             cap[1] = updated;
@@ -79,7 +104,7 @@ public class Registry {
         });
         // только CONNECTED-кадры интересны наблюдателям (диффим статусы агентов)
         if (herdrOk && cap[1] != null) {
-            frameEvents.fire(new FrameApplied(cap[0], cap[1]));
+            frameEvents.fire(new FrameApplied(cap[0], cap[1], source));
         }
     }
 
@@ -177,6 +202,11 @@ public class Registry {
     }
 
     /** Полный снапшот для только что подключившегося SSE-клиента. */
+    /** Состояние одного хоста; null — хост не зарегистрирован. */
+    public HostState get(String id) {
+        return hosts.get(id);
+    }
+
     public List<HostState> snapshot() {
         return List.copyOf(hosts.values());
     }
