@@ -53,7 +53,7 @@ export function ArchiveDialog({ session: s, onClose, onDone }: DialogProps) {
     setError(null);
     setBackup(true);
     let alive = true;
-    previewSession(s.id, 15)
+    previewSession(s.id, 40)
       .then((t) => alive && setPreview(t))
       .catch((e) => alive && setPreviewError(errorText(e)));
     return () => {
@@ -80,7 +80,8 @@ export function ArchiveDialog({ session: s, onClose, onDone }: DialogProps) {
 
   return (
     <Dialog open={!!s} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[680px]">
+      <DialogContent className="w-[min(1180px,calc(100vw-48px))] max-w-none">
+        <div className="p-6">
         <DialogHeader>
           <DialogTitle>Archive this session?</DialogTitle>
           <DialogDescription>
@@ -100,7 +101,7 @@ export function ArchiveDialog({ session: s, onClose, onDone }: DialogProps) {
               <div className="font-sans text-[11px] uppercase tracking-[0.1em] text-muted">Last lines of the pane</div>
               <pre
                 aria-label="Pane preview"
-                className="max-h-[220px] overflow-auto whitespace-pre-wrap rounded-md border border-line bg-field p-3 font-mono text-[11.5px] leading-[1.5] text-ink-3"
+                className="max-h-[52vh] min-h-[200px] overflow-auto whitespace-pre rounded-md border border-line bg-field p-3 font-mono text-[11.5px] leading-[1.45] text-ink-3"
               >
                 {preview ?? (previewError ? "" : "loading…")}
               </pre>
@@ -143,6 +144,7 @@ export function ArchiveDialog({ session: s, onClose, onDone }: DialogProps) {
             </Button>
           </span>
         </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -184,6 +186,7 @@ export function RestoreDialog({ session: s, servers, onClose, onDone }: DialogPr
   return (
     <Dialog open={!!s} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[600px]">
+        <div className="p-6">
         <DialogHeader>
           <DialogTitle>Restore {s?.workspaceLabel ?? "session"}</DialogTitle>
           <DialogDescription>
@@ -243,6 +246,7 @@ export function RestoreDialog({ session: s, servers, onClose, onDone }: DialogPr
             {busy ? "Starting…" : chosen ? `Restore on ${chosen}` : "Restore"}
           </Button>
         </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -271,6 +275,7 @@ export function DeleteDialog({ session: s, onClose, onDone }: DialogProps) {
   return (
     <Dialog open={!!s} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[520px]">
+        <div className="p-6">
         <DialogHeader>
           <DialogTitle>Delete this record?</DialogTitle>
           <DialogDescription>{s?.workspaceLabel ?? s?.cwd}</DialogDescription>
@@ -288,6 +293,7 @@ export function DeleteDialog({ session: s, onClose, onDone }: DialogProps) {
             {busy ? "Deleting…" : "Delete record"}
           </Button>
         </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

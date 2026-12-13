@@ -82,6 +82,7 @@ export default function App() {
             }
           />
           <Route path="/sessions" element={<SessionsView />} />
+          <Route path="/sessions/:id" element={<SessionsView />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

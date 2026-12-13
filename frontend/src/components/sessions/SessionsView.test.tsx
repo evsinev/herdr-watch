@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import { vi } from "vitest";
 import { SessionsView } from "./SessionsView";
 import { PREFS_KEY } from "@/lib/sessions";
@@ -38,7 +38,10 @@ function Where() {
 function renderAt(url: string) {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <SessionsView />
+      <Routes>
+        <Route path="/sessions" element={<SessionsView />} />
+        <Route path="/sessions/:id" element={<SessionsView />} />
+      </Routes>
       <Where />
     </MemoryRouter>,
   );
@@ -175,5 +178,58 @@ describe("Sessions screen", () => {
     expect(screen.queryByRole("columnheader", { name: /Machine/ })).not.toBeInTheDocument();
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
     expect(headers.indexOf("CWD")).toBeLessThan(headers.indexOf("Workspace"));
+  });
+
+  it("names the runtime of each session in the Machine column", async () => {
+    api.sessions = [
+      session({ id: "h" }),
+      session({ id: "r", placements: [placement({ hostId: "m1", backend: "REX", confirmed: true })] }),
+    ];
+    renderAt("/sessions");
+    await waitFor(() => expect(bodyRows()).toHaveLength(2));
+    expect(screen.getByText("herdr tui")).toBeInTheDocument();
+    expect(screen.getByText("rex")).toBeInTheDocument();
+  });
+
+  it("opens all details and the terminal output from the workspace name, and keeps the URL", async () => {
+    api.preview.mockResolvedValue("$ claude\n> working on the netbox import");
+    renderAt("/sessions?q=paynet");
+    await waitFor(() => expect(bodyRows()).toHaveLength(1));
+    await userEvent.click(within(bodyRows()[0]).getByRole("link", { name: "paynet 17" }));
+    expect(url()).toBe("/sessions/active-a?q=paynet");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("active-a-21516b77-75b7-44b1-8001")).toBeInTheDocument();
+    expect(within(dialog).getByText("/Users/u/svn/paynet-17")).toBeInTheDocument();
+    expect(await within(dialog).findByText(/working on the netbox import/)).toBeInTheDocument();
+    expect(api.preview).toHaveBeenCalledWith("active-a", 60);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(url()).toBe("/sessions?q=paynet");
+  });
+
+  it("opens details from a direct link and does not read a terminal that is not open", async () => {
+    renderAt("/sessions/arch-x");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/there is no terminal to show/)).toBeInTheDocument();
+    expect(api.preview).not.toHaveBeenCalled();
+  });
+
+  it("never shows the terminal of a session whose card is no longer open", async () => {
+    let answerA: (t: string) => void = () => {};
+    api.preview.mockImplementation((id: string) =>
+      id === "active-a" ? new Promise<string>((r) => (answerA = r)) : Promise.resolve("terminal of B"),
+    );
+    api.sessions = [
+      session({ id: "active-a", workspaceLabel: "A" }),
+      session({ id: "active-b", workspaceLabel: "B", placements: [placement({ paneId: "w2:p1" })] }),
+    ];
+    renderAt("/sessions/active-a");
+    const cardA = await screen.findByRole("dialog");
+    await userEvent.click(within(cardA).getByRole("button", { name: "Close" }));   // карточка A закрыта
+    await waitFor(() => expect(url()).toBe("/sessions"));
+    await userEvent.click(screen.getByRole("link", { name: "B" }));
+    expect(await screen.findByText("terminal of B")).toBeInTheDocument();
+    answerA("terminal of A");   // запоздавший ответ A
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("terminal of A")).not.toBeInTheDocument();
   });
 });

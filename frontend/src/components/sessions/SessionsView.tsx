@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   flexRender,
   getCoreRowModel,
@@ -19,6 +19,7 @@ import {
   machinesOf,
   parseQuery,
   restoreBlock,
+  runtimeLabel,
   savePrefs,
   shortId,
   sortSessions,
@@ -34,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ColumnsDialog } from "./ColumnsDialog";
 import { ArchiveDialog, DeleteDialog, RestoreDialog } from "./SessionDialogs";
+import { SessionDetails } from "./SessionDetails";
 
 const STATE_COLOR: Record<SessionState, string> = {
   ACTIVE: "#c8ccd2",
@@ -96,7 +98,10 @@ function CopyButton({ text, label }: { text: string; label: string }) {
  */
 export function SessionsView() {
   const [params, setParams] = useSearchParams();
+  const { id: detailsId } = useParams();
+  const navigate = useNavigate();
   const view = parseQuery(params);
+  const search = params.toString() ? `?${params.toString()}` : "";
   const { sessions, error, loading, refresh } = useSessions();
   const [servers, setServers] = useState<ServerView[]>([]);
   const [prefs, setPrefs] = useState<SessionPrefs>(() => loadPrefs());
@@ -178,21 +183,36 @@ export function SessionsView() {
       case "agent":
         return <span className="font-mono text-[12px] text-ink-3">{s.agentKind}</span>;
       case "workspace":
-        return <span className="font-sans text-[13px] text-ink">{s.workspaceLabel ?? "—"}</span>;
+        return (
+          <Link
+            to={{ pathname: `/sessions/${encodeURIComponent(s.id)}`, search }}
+            className="font-sans text-[13px] text-ink underline-offset-2 hover:underline"
+            title="All details and the terminal"
+          >
+            {s.workspaceLabel ?? s.cwd ?? "—"}
+          </Link>
+        );
       case "cwd":
         return (
           <span className="block max-w-[340px] truncate font-mono text-[11.5px] text-ink-3" title={s.cwd ?? undefined}>
             {s.cwd ?? "—"}
           </span>
         );
-      case "machine":
+      case "machine": {
+        const runtimes = [...new Set((s.placements.length ? s.placements : s.lastPlacement ? [s.lastPlacement] : []).map((p) => runtimeLabel(p.backend)))];
         return (
-          <span className="font-mono text-[12px] text-ink-2" title={`session store ${s.sessionStore}`}>
+          <span className="flex items-center gap-1.5 font-mono text-[12px] text-ink-2" title={`session store ${s.sessionStore}`}>
             {machineOf(s) ?? s.sessionStore}
+            {runtimes.map((r) => (
+              <span key={r} className="rounded-[4px] border border-line-strong bg-white/[0.04] px-1.5 py-px text-[10.5px] text-muted">
+                {r}
+              </span>
+            ))}
           </span>
         );
+      }
       case "backend":
-        return <span className="font-mono text-[11.5px] text-muted">{s.lastPlacement?.backend ?? "—"}</span>;
+        return <span className="font-mono text-[11.5px] text-muted">{runtimeLabel(s.lastPlacement?.backend)}</span>;
       case "sessionId":
         return (
           <span className="flex items-center gap-1 font-mono text-[11.5px] text-ink-3" title={s.agentSessionId}>
@@ -418,6 +438,18 @@ export function SessionsView() {
       <ArchiveDialog session={archiveFor} onClose={() => setArchiveFor(null)} onDone={done} />
       <RestoreDialog session={restoreFor} servers={servers} onClose={() => setRestoreFor(null)} onDone={done} />
       <DeleteDialog session={deleteFor} onClose={() => setDeleteFor(null)} onDone={done} />
+      <SessionDetails
+        session={detailsId ? sessions.find((x) => x.id === detailsId) ?? null : null}
+        onClose={() => navigate({ pathname: "/sessions", search })}
+        onArchive={(x) => {
+          navigate({ pathname: "/sessions", search });
+          setArchiveFor(x);
+        }}
+        onRestore={(x) => {
+          navigate({ pathname: "/sessions", search });
+          setRestoreFor(x);
+        }}
+      />
     </div>
   );
 }

@@ -52,12 +52,21 @@ public final class SessionRefs {
         return null;
     }
 
-    /**
-     * Rex {@code program_resume_records}: команда, которой Rex перезапустит программу. Это
-     * кандидат, а не отчёт о текущей сессии: {@code --fork-session} делает новую сессию, поэтому
-     * такую команду не разбираем вовсе. Неразборчивое — {@code null}, не догадка.
-     */
+    /** Команда перезапуска как кандидат (см. {@link #fromResumeCommand(List, boolean)}). */
     public static SessionRef fromResumeCommand(List<String> argv) {
+        return fromResumeCommand(argv, false);
+    }
+
+    /**
+     * Rex {@code program_resume_records}: команда, которой Rex перезапустит программу.
+     * {@code selfReported} — команду сообщила сама программа (OSC 7577, у записи нет {@code source}):
+     * Claude Code сообщает так свою текущую сессию (сверено на живом Rex: id совпадают с
+     * транскриптами каждого блока) — это {@code confirmed}. Команду, которую Rex собрал сам из
+     * командной строки ({@code source: detected}), — только кандидат: она описывает запуск, а не
+     * текущую сессию. Команду с {@code --fork-session} не разбираем вовсе (новая сессия);
+     * неразборчивое — {@code null}, не догадка.
+     */
+    public static SessionRef fromResumeCommand(List<String> argv, boolean selfReported) {
         if (argv == null || argv.isEmpty() || argv.get(0) == null) return null;
         String program = canonicalKind(basename(argv.get(0)));
         if (program == null) return null;
@@ -68,7 +77,9 @@ public final class SessionRefs {
             case "opencode" -> flagValue(args, "--session", "-s");
             default -> null;
         };
-        return validId(id) ? new SessionRef(program, "id", id, SessionRef.CANDIDATE) : null;
+        return validId(id)
+                ? new SessionRef(program, "id", id, selfReported ? SessionRef.CONFIRMED : SessionRef.CANDIDATE)
+                : null;
     }
 
     /** Значение флага: {@code --flag v}, {@code -f v} или {@code --flag=v}. */

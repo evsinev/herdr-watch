@@ -341,12 +341,15 @@ Every agent conversation herdr-watch sees is recorded (`~/.config/herdr-watch/se
 an idle one can be **archived** — its terminal closed, freeing CPU and memory — and later
 **restored** into the same conversation, in the same directory, with the same launch flags. The
 **Sessions** screen lists active and archived sessions together, with filters, sorting and
-columns you can choose; filter, search and sort live in the URL.
+columns you can choose; filter, search and sort live in the URL. Click a workspace name for every
+detail of the record and the live output of its terminal (`/sessions/<id>`); the Machine column
+names the runtime — `herdr tui`, `rex`, `herdr core`.
 
 How it works:
 
-- **Recording.** herdr reports each agent's session id (`agent_session`); Rex's restart command
-  (`claude --resume <id>`) gives a *candidate* id. One record per conversation per **session
+- **Recording.** herdr reports each agent's session id (`agent_session`); Rex knows it from the
+  restart command Claude Code reports itself (`claude --resume <id>`) — a command Rex had to build
+  from the command line is only a *candidate*. One record per conversation per **session
   store** — a store is one user's agent storage on one machine, so herdr and Rex on the same Mac
   share it. The agent's launch flags are taken from its process command line.
 - **Archive** (`idle` or `done` agents only): herdr-watch takes the current flags, copies the
@@ -361,8 +364,8 @@ How it works:
 
 | runtime | recorded | archive / restore |
 |---|---|---|
-| herdr TUI (`COMMAND`, `SOCKET` hosts) | yes (confirmed id) | **yes** |
-| Rex (`REX` hosts) | yes (candidate id from the restart command) | not yet (501) |
+| herdr TUI (`COMMAND`, `SOCKET` hosts) | yes (id reported by herdr) | **yes** |
+| Rex (`REX` hosts) | yes (id from the restart command Claude reports) | not yet (501) |
 | herdr-core (`hc`) | not yet | not yet (501) |
 
 **Keep the transcripts.** Claude Code deletes transcripts older than `cleanupPeriodDays`

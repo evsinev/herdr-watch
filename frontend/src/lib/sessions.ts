@@ -39,7 +39,7 @@ export const COLUMNS: ColumnDef[] = [
   { id: "archivedAt", label: "Archived", sortable: true },
   { id: "actions", label: "Actions", sortable: false },
   { id: "liveStatus", label: "Live status", sortable: true },
-  { id: "backend", label: "Backend", sortable: true },
+  { id: "backend", label: "Runtime", sortable: true },
   { id: "sessionId", label: "Session id", sortable: true },
   { id: "branch", label: "Branch", sortable: true },
   { id: "launchArgs", label: "Launch args", sortable: false },
@@ -291,6 +291,16 @@ export function restoreTargets(s: SessionView, servers: ServerView[]): RestoreTa
 }
 
 // --- форматирование ---
+
+/** Человеческое имя рантайма: rex, herdr tui, herdr core. */
+export function runtimeLabel(backend: string | null | undefined): string {
+  switch (backend) {
+    case "REX": return "rex";
+    case "HERDR_TUI": return "herdr tui";
+    case "HERDR_CORE": return "herdr core";
+    default: return backend ? backend.toLowerCase() : "—";
+  }
+}
 
 /** «сейчас», «18 min», «3 h», «6 d» от unix-секунд. */
 export function ago(epochSeconds: number | null, nowMs = Date.now()): string {
