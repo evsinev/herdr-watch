@@ -106,7 +106,10 @@ final class RexSnapshotMapper {
      * «неизвестно», а не «пусто»: такой кадр не годится для решения «разговор не запущен» (D12).
      */
     static boolean structurallyComplete(SessionView v) {
-        if (v.windows() == null) return false;
+        // Rex не присылает windows у сессии без окон — и тогда нет и active_window_id («left out when
+        // the session has no windows»). Окна есть (активное названо), а списка нет — неполный ответ.
+        if (v.sessionId() == null) return false;   // {} — не сессия, а пустой ответ
+        if (v.windows() == null) return v.activeWindowId() == null;
         for (WindowView w : v.windows()) {
             if (w == null || w.layers() == null) return false;
             for (LayerView l : w.layers()) {

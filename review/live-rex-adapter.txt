@@ -1,0 +1,37 @@
+# Адаптер Rex — живой цикл только на своих тестовых сессиях Rex (hw-test-rex), 2026-12-13
+# herdr-watch на :8092, изолированный home + ссылка на ~/.claude; хост m1 (rex, local, сокет Rex).
+
+Найдено по пути и исправлено: у сессии Rex без окон ("ldap on spb-1") Rex не присылает windows и
+active_window_id — проверка полноты считала это неполным ответом и делала весь хост Rex «неизвестным»
+(fresh=false, строгий список отказывал). Теперь: нет windows и нет active_window_id — пустая сессия.
+
+session.create (тест): hw-test-rex, command ["claude"], cwd <scratchpad>/hw-test-rex → доверие к пустой
+  папке, кодовое слово "REX-4F9D", ответ "OK".
+GET /api/sessions?q=hw-test-rex → 97e40897-… ACTIVE done ad3d4934-6f15-4d0e-b0ea-edad5ed94b7c confirmed
+  [('m1', 'REX', 't-e4a15ac40c7b', True, True)]
+GET /preview?lines=6 → экран Claude (через com.superlogical.terminal.format).
+POST /archive?backup=true → HTTP 200 ARCHIVED backup=True args=[] (флаги — из команды перезапуска Claude);
+  session.view старой тестовой сессии → без окон (блок закрыт).
+POST /restore {"host":"m1"} → HTTP 202 → ACTIVE [('m1', 'REX', 't-79cdd453c986', True)];
+  в Rex новая сессия hw-test-rex (session.create с command ["claude","--resume","ad3d4934-…"]).
+вопрос «какое кодовое слово?» → "⏺ REX-4F9D".
+уборка: POST /archive?backup=false → 200; обе пустые тестовые сессии hw-test-rex — session.destroy
+  (проверено: метка hw-test-rex и 0 окон); DELETE запись → 204; копий транскриптов: 0;
+  сессии Rex после: ['Onboarding', 'ldap on spb-1', 'sbp-1', 'tidal-sierra'] — как до теста.
+
+## Дословные ответы (выдержки)
+session.create (тест) → session:01a26db3-d57a-7af8-957f-3717369c0881 block:01a26db3-d57a-7ce0-b9e8-e4a15ac40c7b
+экран после доверия и маркера:
+  ❯ Remember the code word REX-4F9D. Reply with just OK.
+  ⏺ OK
+сессия без окон до правки: session.view → {"revision":37,"session_id":"session:01a26b51-e77f-7966-98c8-860a50b92ae0","label":"ldap on spb-1"}
+  и /preview → {"errors":{"action":"Rex on m1 did not answer: incomplete Rex session view session:01a26b51-…"}}
+после правки: размещение [('m1', 't-e4a15ac40c7b', True, True)] (confirmed, fresh)
+POST /archive?backup=true → HTTP 200 ARCHIVED backup= True args= [] None
+session.view старой тестовой → {"revision":7,"session_id":"session:01a26db3-…","label":"hw-test-rex"} (без окон)
+POST /restore {"host":"m1"} → HTTP 202 (state RESTORING) → ACTIVE [('m1', 'REX', 't-79cdd453c986', True)] None
+rex ls → ['Onboarding', 'ldap on spb-1', 'sbp-1', 'tidal-sierra', 'hw-test-rex', 'hw-test-rex']
+новая тестовая: session:01a26db6-821d-7ebd-904b-5a9612b99e78 block:01a26db6-821e-71d0-a2e4-79cdd453c986
+вопрос → экран: ⏺ REX-4F9D
+уборка: archive → 200; session:01a26db3-… → hw-test-rex 0 → destroyed; session:01a26db6-… → hw-test-rex 0 → destroyed;
+  delete record → 204; rex sessions: ['Onboarding', 'ldap on spb-1', 'sbp-1', 'tidal-sierra']; копий: 0

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { errorText, previewSession } from "@/lib/api";
 import type { SessionView } from "@/lib/types";
-import { absolute, ago, archiveBlock, restoreBlock, runtimeLabel } from "@/lib/sessions";
+import { ACTING_RUNTIMES, absolute, ago, archiveBlock, restoreBlock, runtimeLabel } from "@/lib/sessions";
 import { statusOf } from "@/lib/theme";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,13 +28,13 @@ function when(t: number | null) {
   return t === null ? "—" : `${ago(t)} · ${absolute(t)}`;
 }
 
-/** Терминал доступен: разговор открыт ровно в одной подтверждённой панели herdr. */
+/** Терминал доступен: разговор открыт ровно в одной подтверждённой панели herdr tui или rex. */
 function terminalBlock(s: SessionView): string | null {
   const confirmed = s.placements.filter((p) => p.confirmed);
   if (s.placements.length === 0) return "The session is not open anywhere — there is no terminal to show.";
   if (confirmed.length === 0) return "Its runtime has not confirmed the session id — the terminal is not read.";
   if (confirmed.length > 1) return `Open in ${confirmed.length} places — close the extra ones to see the terminal.`;
-  if (confirmed[0].backend !== "HERDR_TUI") return `Reading the terminal is not supported for ${runtimeLabel(confirmed[0].backend)} yet.`;
+  if (!ACTING_RUNTIMES.includes(confirmed[0].backend)) return `Reading the terminal is not supported for ${runtimeLabel(confirmed[0].backend)} yet.`;
   return null;
 }
 

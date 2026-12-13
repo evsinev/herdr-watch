@@ -13,7 +13,6 @@ import com.payneteasy.herdrwatch.model.Model.AgentInfo;
 import com.payneteasy.herdrwatch.model.Model.HostState;
 import com.payneteasy.herdrwatch.model.Model.SessionRef;
 import com.payneteasy.herdrwatch.sessions.SessionRecord.State;
-import com.payneteasy.herdrwatch.source.HerdrControl;
 import com.payneteasy.herdrwatch.source.MachineFiles;
 
 import io.quarkus.runtime.StartupEvent;
@@ -63,11 +62,6 @@ public class SessionActions {
         }
     }
 
-    /** Командная строка процесса панели (в тестах — подмена). */
-    interface ArgvFetcher {
-        List<List<String>> foregroundArgv(HostDef host, String paneId) throws IOException;
-    }
-
     /** Проверка каталога на машине (в тестах — подмена). */
     interface DirCheck {
         boolean isDirectory(HostDef host, String path) throws IOException;
@@ -86,7 +80,6 @@ public class SessionActions {
     Function<String, HostState> stateOf;
     Function<HostDef, AgentBackend> backendFor;
     Supplier<Long> clock = () -> Instant.now().getEpochSecond();
-    ArgvFetcher argvFetcher = HerdrControl::foregroundArgv;
     DirCheck dirCheck = MachineFiles::isDirectory;
     Map<String, String> resumeTemplates;
     boolean backupByDefault = true;
@@ -147,7 +140,7 @@ public class SessionActions {
             }
 
             // флаги текущего процесса: сессию могли перезапустить с другими (D5 шаг 2)
-            List<String> args = captureArgs(def, p, r);
+            List<String> args = captureArgs(backend, def, p, r);
 
             // копия транскрипта: неудача отменяет архив, ничего не закрыто (шаг 3)
             String backup = r.transcriptBackup();
@@ -190,12 +183,12 @@ public class SessionActions {
         }
     }
 
-    private List<String> captureArgs(HostDef def, Placement p, SessionRecord r) throws ActionError {
+    private List<String> captureArgs(AgentBackend backend, HostDef def, Placement p, SessionRecord r) throws ActionError {
         List<String> argv;
         try {
-            argv = LaunchArgsCapture.pick(r.agentKind(), argvFetcher.foregroundArgv(def, p.paneId()));
-        } catch (IOException e) {
-            throw new ActionError(503, "could not read the agent's command line: " + e.getMessage());
+            argv = backend.launchArgv(def, p.paneId(), r.agentKind());
+        } catch (BackendException e) {
+            throw new ActionError(e.httpStatus(), e.getMessage());
         }
         if (argv == null) throw new ActionError(409, "launch arguments unknown: no " + r.agentKind() + " process in the pane");
         List<String> args = LaunchArgs.fromArgv(r.agentKind(), argv);

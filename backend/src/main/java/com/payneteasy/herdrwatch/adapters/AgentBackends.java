@@ -2,16 +2,29 @@ package com.payneteasy.herdrwatch.adapters;
 
 import com.payneteasy.herdrwatch.model.DataSource;
 import com.payneteasy.herdrwatch.model.HostDef;
+import com.payneteasy.herdrwatch.source.SourceManager;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import java.util.Optional;
 
 /** Выбор адаптера: по хосту (его data source) или по имени рантайма из записи. */
 @ApplicationScoped
 public class AgentBackends {
 
+    @Inject SourceManager sourceManager;
+
     private final AgentBackend herdrTui = new HerdrTuiBackend();
     private final AgentBackend herdrCore = new NotImplementedBackend("HERDR_CORE", "herdr-core");
-    private final AgentBackend rex = new NotImplementedBackend("REX", "Rex");
+    private AgentBackend rex = new RexBackend(id -> Optional.empty());
+
+    @PostConstruct
+    void init() {
+        // адаптер Rex ходит через соединение источника хоста — одно соединение на хост
+        rex = new RexBackend(id -> sourceManager.rexSource(id));
+    }
 
     public AgentBackend forHost(HostDef host) {
         return host.dataSource() == DataSource.REX ? rex : herdrTui;

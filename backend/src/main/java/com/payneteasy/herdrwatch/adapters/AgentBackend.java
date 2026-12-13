@@ -33,6 +33,12 @@ public interface AgentBackend {
     /** Открыть терминал в каталоге и набрать команду восстановления (D3, D11). */
     OpenedSession openSession(HostDef host, OpenRequest req) throws BackendException;
 
+    /**
+     * Полная командная строка агента в панели (argv с программой) — источник флагов запуска (D2).
+     * null — агента этого вида в панели не видно.
+     */
+    List<String> launchArgv(HostDef host, String paneId, String agentKind) throws BackendException;
+
     /** Последние строки экрана панели — предпросмотр перед архивом. */
     String preview(HostDef host, String paneId, int lines) throws BackendException;
 

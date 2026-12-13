@@ -97,7 +97,7 @@ public class LaunchArgsCapture {
     }
 
     /** Процесс агента среди процессов переднего плана: {@code argv[0]} — программа этого вида. */
-    static List<String> pick(String agentKind, List<List<String>> procs) {
+    public static List<String> pick(String agentKind, List<List<String>> procs) {
         if (procs == null) return null;
         for (List<String> argv : procs) {
             if (argv.isEmpty() || argv.get(0) == null) continue;

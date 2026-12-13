@@ -107,6 +107,11 @@ public class SourceManager {
         }
     }
 
+    /** Источник Rex хоста, если он запущен (адаптер архива ходит через его соединение). */
+    public synchronized java.util.Optional<RexSource> rexSource(String id) {
+        return sources.get(id) instanceof RexSource r ? java.util.Optional.of(r) : java.util.Optional.empty();
+    }
+
     /** Запущен ли сейчас источник для хоста (для отдачи health в /api/servers). */
     public synchronized boolean isRunning(String id) {
         return sources.containsKey(id);
