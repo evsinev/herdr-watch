@@ -39,6 +39,8 @@ import java.util.Map;
         RexProtocol.ProgramStatus.class,
         RexProtocol.StatusRecord.class,
         RexProtocol.TitleResult.class,
+        RexProtocol.ResumeRecords.class,
+        RexProtocol.ResumeRecord.class,
         RexProtocol.ProcessResult.class,
         RexProtocol.ProcessInfo.class,
 })
@@ -134,6 +136,21 @@ final class RexProtocol {
     ) {}
 
     record TitleResult(String title) {}
+
+    /**
+     * {@code com.superlogical.terminal.program_resume_records}: команды перезапуска программ
+     * (OSC 7577). {@code command} может содержать секрет (токен во флаге) — не логировать.
+     */
+    record ResumeRecords(List<ResumeRecord> records) {}
+
+    record ResumeRecord(
+            String program,
+            String cwd,
+            Boolean chosen,          // запись, которую выполнит перезапуск терминала
+            Boolean trusted,
+            String source,           // null — сообщила сама программа; "detected" — Rex собрал сам
+            List<String> command     // argv, начиная с программы
+    ) {}
 
     /** {@code com.superlogical.terminal.process}: нам нужен только каталог процесса переднего плана. */
     record ProcessResult(ProcessInfo foreground) {}

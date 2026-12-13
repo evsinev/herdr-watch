@@ -7,6 +7,7 @@ import com.payneteasy.herdrwatch.model.HostDef;
 import com.payneteasy.herdrwatch.model.RexGrouping;
 import com.payneteasy.herdrwatch.model.Model.Health;
 import com.payneteasy.herdrwatch.model.Model.HostState;
+import com.payneteasy.herdrwatch.sessions.SessionRecorder;
 import com.payneteasy.herdrwatch.source.SourceManager;
 
 import jakarta.inject.Inject;
@@ -43,6 +44,7 @@ public class ServersResource {
     @Inject HostStore hostStore;
     @Inject SourceManager sourceManager;
     @Inject Registry registry;
+    @Inject SessionRecorder sessionRecorder;
 
     /** Входной DTO CRUD-запроса (числа boxed — чтобы отличить «не задано» от 0). */
     public record HostRequest(
@@ -57,7 +59,9 @@ public class ServersResource {
             String dataSource,   // "command" | "socket" | "rex" (лениво парсится, дефолт command)
             String socketPath,
             String rexGrouping,  // "session" | "agent" (только для rex, дефолт session)
-            Boolean rexStatusEmoji // только для rex: эмодзи статуса в метках окон (дефолт false)
+            Boolean rexStatusEmoji, // только для rex: эмодзи статуса в метках окон (дефолт false)
+            String sessionStore,    // имя хранилища сессий; пусто — по умолчанию
+            Boolean confirmSessionStore // PUT: подтвердить хранилище для нового подключения хоста
     ) {}
 
     /** Выходной DTO для Settings: конфиг + живой health. */
@@ -74,6 +78,9 @@ public class ServersResource {
             String socketPath,
             String rexGrouping,  // "session" | "agent"
             boolean rexStatusEmoji,
+            String sessionStore,          // заданное пользователем (null — по умолчанию)
+            String effectiveSessionStore, // фактическое: local / host:<id> / заданное
+            boolean sessionStoreConfirmed, // false — хост перенастроен, архив/restore через него закрыты
             String health,
             Long lastUpdate
     ) {}
@@ -112,8 +119,10 @@ public class ServersResource {
         if (!errors.isEmpty()) return badRequest(errors);
 
         // id неизменяем — берём из пути, тело id игнорируем
-        HostDef def = toDef(id, req);
+        HostDef old = hostStore.get(id).orElseThrow();
+        HostDef def = toDef(id, req).withSessionStoreEndpoint(pinnedEndpoint(old, toDef(id, req), req));
         hostStore.update(id, def);
+        sessionRecorder.forgetHost(id);   // размещения пересоберутся из новых кадров
         sourceManager.restartHost(def);   // сам решит: стоп+старт или только стоп (если disabled)
 
         return Response.ok(toView(def, liveById())).build();
@@ -127,6 +136,7 @@ public class ServersResource {
         }
         hostStore.remove(id);
         sourceManager.stopHost(id);
+        sessionRecorder.forgetHost(id);
         return Response.noContent().build();
     }
 
@@ -148,6 +158,7 @@ public class ServersResource {
                 d.dataSource().name().toLowerCase(), d.socketPath(),
                 d.rexGrouping().name().toLowerCase(),
                 d.rexStatusEmoji(),
+                d.sessionStore(), d.effectiveSessionStore(), d.sessionStoreConfirmed(),
                 health, lastUpdate
         );
     }
@@ -164,7 +175,22 @@ public class ServersResource {
         return new HostDef(id, host, herdrPath,
                 r.pollInterval(), r.reconnectDelay(), enabled, sshExtra, local,
                 dataSource, socketPath, RexGrouping.parse(r.rexGrouping()),
-                Boolean.TRUE.equals(r.rexStatusEmoji()));
+                Boolean.TRUE.equals(r.rexStatusEmoji()),
+                blank(r.sessionStore()) ? null : r.sessionStore().trim(), null);
+    }
+
+    /**
+     * К какому подключению привязано хранилище после правки (design D13). Перенастроили хост
+     * (другой адрес, сокет, ssh-опции) без подтверждения — привязка остаётся на старом
+     * подключении, и архив/восстановление через хост закрыты, пока пользователь не подтвердит.
+     * Явная смена имени хранилища или {@code confirmSessionStore} — это и есть подтверждение.
+     */
+    static String pinnedEndpoint(HostDef old, HostDef next, HostRequest r) {
+        boolean storeChanged = !java.util.Objects.equals(old.sessionStore(), next.sessionStore());
+        if (Boolean.TRUE.equals(r.confirmSessionStore()) || storeChanged) return null;
+        String pin = old.sessionStoreEndpoint();
+        if (pin == null && !old.endpoint().equals(next.endpoint())) pin = old.endpoint();
+        return (pin != null && pin.equals(next.endpoint())) ? null : pin;
     }
 
     /** Валидация в «голосе интерфейса» — тексты совпадают с формой из макета. */
@@ -184,6 +210,9 @@ public class ServersResource {
         }
         if (r.reconnectDelay() == null || r.reconnectDelay() < 1) {
             e.put("reconnectDelay", "Use a positive whole number");
+        }
+        if (!blank(r.sessionStore()) && !HostDef.SESSION_STORE.matcher(r.sessionStore().trim()).matches()) {
+            e.put("sessionStore", "Use letters, digits, . _ : - (up to 64)");
         }
         // у удалённого Rex нет угадываемого пути: он зависит от режима сервера на той машине
         if (DataSource.parse(r.dataSource()) == DataSource.REX && !local && blank(r.socketPath())) {

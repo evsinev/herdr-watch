@@ -9,11 +9,11 @@
 
 ## 2. Session records
 
-- [ ] 2.1 Session store: `sessionStore` host setting (local → `local`, remote → own store), endpoint fingerprint and "unconfirmed" state on change; `SessionRecord` in `~/.config/herdr-watch/sessions.json` (D9), key `(sessionStore, agentKind, sessionRefKind, agentSessionId)`, canonical agent kinds
-- [ ] 2.1a Sources expose the session ref: herdr `agent_session` → `CONFIRMED`; Rex `program_resume_records` (chosen record, strict argv parse, no `--fork-session`) → `CANDIDATE`; a source marks a frame incomplete when a per-agent call failed (D12); `AgentInfo` gets an additive nullable field, Snapshot API unchanged (test)
-- [ ] 2.2 Recorder (on `FrameApplied`) creates/updates one record per conversation across the hosts of a store, keeps live placements, sets `lastActivityAt` on transitions into `working`
-- [ ] 2.3 Capture launch arguments from the pane's foreground process command line
-- [ ] 2.4 `GET /api/sessions` with `state`, `q`, `machine`, `agent`, `sort`; `GET /api/sessions/{id}`; `PATCH` for `launchArgs` and `note`; `DELETE` for archived records
+- [x] 2.1 Session store: `sessionStore` host setting (local → `local`, remote → own store), endpoint fingerprint and "unconfirmed" state on change; `SessionRecord` in `~/.config/herdr-watch/sessions.json` (D9), key `(sessionStore, agentKind, sessionRefKind, agentSessionId)`, canonical agent kinds
+- [x] 2.1a Sources expose the session ref: herdr `agent_session` → `CONFIRMED`; Rex `program_resume_records` (chosen record, strict argv parse, no `--fork-session`) → `CANDIDATE`; a source marks a frame incomplete when a per-agent call failed (D12); `AgentInfo` gets an additive nullable field, Snapshot API unchanged (test)
+- [x] 2.2 Recorder (on `FrameApplied`) creates/updates one record per conversation across the hosts of a store, keeps live placements, sets `lastActivityAt` on transitions into `working`
+- [x] 2.3 Capture launch arguments from the pane's foreground process command line
+- [x] 2.4 `GET /api/sessions` with `state`, `q`, `machine`, `agent`, `sort`; `GET /api/sessions/{id}`; `PATCH` for `launchArgs` and `note`; `DELETE` for archived records
 
 ## 3. Backend adapters
 
@@ -27,7 +27,7 @@
 - [ ] 4.1 Resume command resolution: backend-reported command, then config templates for claude, codex, opencode
 - [ ] 4.2 `POST /api/sessions/{id}/archive` with status check, `force`, state transitions and rollback on failure
 - [ ] 4.3 Transcript backup on archive and copy-back on restore (Claude Code path first)
-- [ ] 4.4 `POST /api/sessions/{id}/restore` with a target host of the record's store: completeness of all store hosts, fresh inspect, duplicate check under the conversation lock, cwd check, open, wait for a `CONFIRMED` placement, timeout → `FAILED`
+- [ ] 4.4 `POST /api/sessions/{id}/restore` with a target host of the record's store: completeness of all store hosts, fresh inspect, duplicate check under the conversation lock, cwd check, open, wait for a `CONFIRMED` placement, timeout → `FAILED`; проверить в ревью: живой агент того же вида без session ref на хосте хранилища → «неизвестно» (D6), кадр от источника со старой конфигурацией не учитывается — ни в записях, ни в свежести хоста (Registry применяет кадр до отсечки регистратора, review/round-4 «Старое рядом»)
 - [ ] 4.5 Integration test against a real herdr on the NUC, **only on its own test session**: create a dedicated workspace, start Claude Code in it, record its pane id and session id and plant a marker in the conversation; archive and restore that session through the herdr-watch endpoints, verifying the ids before each action; check the restored conversation recalls the marker; clean up only that workspace. No other session is touched.
 
 ## 5. Sessions screen

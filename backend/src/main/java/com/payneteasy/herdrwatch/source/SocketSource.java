@@ -217,6 +217,8 @@ public class SocketSource implements Source {
         SnapshotResponse resp = request("session.snapshot", Map.of(), SnapshotResponse.class);
         Snapshot snap = (resp.result() != null) ? resp.result().snapshot() : null;
         boolean herdrOk = snap != null && (snap.workspaces() != null || snap.agents() != null);
+        // полный кадр — оба списка пришли списками (отсутствующий список — «неизвестно», не «пусто»)
+        boolean complete = snap != null && snap.workspaces() != null && snap.agents() != null;
 
         List<AgentInfo> agents = (snap != null && snap.agents() != null)
                 ? snap.agents().stream().map(HerdrSnapshotMapper::toAgent).toList()
@@ -235,7 +237,7 @@ public class SocketSource implements Source {
             announce(Health.DEGRADED, "[" + cfg.id() + "] " + target()
                     + " socket ok but no snapshot data — " + troubleshoot());
         }
-        registry.applyFrame(cfg.id(), Instant.now().getEpochSecond(), workspaces, agents, herdrOk);
+        registry.applyFrame(cfg, Instant.now().getEpochSecond(), workspaces, agents, herdrOk, complete);
     }
 
     private Map<String, List<WorktreeInfo>> worktreesByWorkspace(Snapshot snap) {

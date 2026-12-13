@@ -183,4 +183,54 @@ class RexSnapshotMapperTest {
     private static com.fasterxml.jackson.databind.JsonNode json(String s) throws Exception {
         return RexProtocol.MAPPER.readTree(s);
     }
+
+    @Test
+    void chosenResumeRecordGivesTheAgentACandidateConversation() throws Exception {
+        // живой Rex: program_resume_records → command ["claude","--resume","25398d6e-…"]
+        var rr = RexProtocol.MAPPER.readValue("""
+                {"records":[{"owner":{"pid":1,"name":"claude"},"program":"claude","cwd":"/Users/esinev/.config/rex",
+                  "reported_at":"2026-12-12T10:00:00Z","chosen":true,"trusted":true,"rule":"claude",
+                  "command":["claude","--resume","25398d6e-d51d-4b89-b974-df3d49634a4e"]}]}""",
+                RexProtocol.ResumeRecords.class);
+        assertEquals(new com.payneteasy.herdrwatch.model.Model.SessionRef("claude", "id",
+                        "25398d6e-d51d-4b89-b974-df3d49634a4e",
+                        com.payneteasy.herdrwatch.model.Model.SessionRef.CANDIDATE),
+                RexSnapshotMapper.session(rr.records()));
+
+        SessionView view = RexProtocol.MAPPER.readValue(VIEW, SessionView.class);
+        ProgramStatus ps = RexProtocol.MAPPER.readValue(STATUS_WORKING, ProgramStatus.class);
+        String agentBlock = "block:01a26b51-e77f-7b79-bbad-a014096dc4f8";
+        RexSnapshotMapper.Result r = RexSnapshotMapper.map(List.of(new SessionData(1, view, Map.of(
+                agentBlock, new BlockData(ps.records(), "✳ LDAP", null, rr.records())))));
+        assertEquals("25398d6e-d51d-4b89-b974-df3d49634a4e", r.agents().get(0).session().id());
+    }
+
+    @Test
+    void notChosenOrForkedResumeRecordsGiveNoConversation() {
+        var notChosen = new RexProtocol.ResumeRecord("claude", "/x", false, true, null,
+                List.of("claude", "--resume", "25398d6e"));
+        var forked = new RexProtocol.ResumeRecord("claude", "/x", true, true, null,
+                List.of("claude", "--resume", "25398d6e", "--fork-session"));
+        assertEquals(null, RexSnapshotMapper.session(List.of(notChosen)));
+        assertEquals(null, RexSnapshotMapper.session(List.of(forked)));
+        assertEquals(null, RexSnapshotMapper.session(null));
+    }
+
+    @Test
+    void missingListsInASessionViewAreNotEmpty() throws Exception {
+        SessionView full = RexProtocol.MAPPER.readValue(VIEW, SessionView.class);
+        org.junit.jupiter.api.Assertions.assertTrue(RexSnapshotMapper.structurallyComplete(full));
+        SessionView noWindows = RexProtocol.MAPPER.readValue("{\"session_id\":\"session:x\"}", SessionView.class);
+        org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(noWindows));
+        SessionView noLayers = RexProtocol.MAPPER.readValue(
+                "{\"session_id\":\"session:x\",\"windows\":[{\"window_id\":\"window:1\"}]}", SessionView.class);
+        org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(noLayers));
+        SessionView noBlocks = RexProtocol.MAPPER.readValue(
+                "{\"session_id\":\"session:x\",\"windows\":[{\"window_id\":\"window:1\",\"layers\":[{\"layer_id\":\"l\"}]}]}",
+                SessionView.class);
+        org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(noBlocks));
+        SessionView emptyButKnown = RexProtocol.MAPPER.readValue(
+                "{\"session_id\":\"session:x\",\"windows\":[]}", SessionView.class);
+        org.junit.jupiter.api.Assertions.assertTrue(RexSnapshotMapper.structurallyComplete(emptyButKnown));
+    }
 }

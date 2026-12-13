@@ -4,6 +4,7 @@ import com.atlassian.oai.validator.restassured.OpenApiValidationFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.payneteasy.herdrwatch.model.Model;
 import com.payneteasy.herdrwatch.model.Model.AgentInfo;
 import com.payneteasy.herdrwatch.model.Model.Health;
 import com.payneteasy.herdrwatch.model.Model.WorkspaceInfo;
@@ -59,8 +60,12 @@ class SnapshotResourceTest {
                 List.of(new WorkspaceInfo("w1", "auth", 1, "blocked", true, 1, 1,
                         List.of(new WorktreeInfo("feat/auth", "/home/dev/worktrees/paynet-ui/auth",
                                 "auth", false, false, true, "w1")))),
+                // у агента есть ссылка на разговор (session): Snapshot API v1 её не отдаёт —
+                // golden ниже совпадает байт в байт с ответом без неё (контракт herdr-glance)
                 List.of(new AgentInfo("Auth task", "claude", "blocked", "w1", "w1:t1", "w1:p1", true,
-                        "/home/dev/worktrees/paynet-ui/auth")),
+                        "/home/dev/worktrees/paynet-ui/auth",
+                        new Model.SessionRef("claude", "id", "21516b77-75b7-44b1-8001-f2336e90b88d",
+                                Model.SessionRef.CONFIRMED))),
                 true);
 
         // hostB — WORKING(2), основной чекаут (linked=false).

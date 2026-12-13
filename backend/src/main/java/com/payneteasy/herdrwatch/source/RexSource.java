@@ -10,6 +10,8 @@ import com.payneteasy.herdrwatch.source.RexProtocol.Incoming;
 import com.payneteasy.herdrwatch.source.RexProtocol.ProgramStatus;
 import com.payneteasy.herdrwatch.source.RexProtocol.ProcessResult;
 import com.payneteasy.herdrwatch.source.RexProtocol.Request;
+import com.payneteasy.herdrwatch.source.RexProtocol.ResumeRecord;
+import com.payneteasy.herdrwatch.source.RexProtocol.ResumeRecords;
 import com.payneteasy.herdrwatch.source.RexProtocol.SessionArg;
 import com.payneteasy.herdrwatch.source.RexProtocol.SessionList;
 import com.payneteasy.herdrwatch.source.RexProtocol.SessionRef;
@@ -40,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -280,9 +283,12 @@ public class RexSource implements Source {
         Map<SessionRef, CompletableFuture<JsonNode>> viewCalls = new LinkedHashMap<>();
         for (SessionRef r : refs) viewCalls.put(r, send("session.view", new SessionArg(r.sessionId())));
 
+        // Кадр неполный, если вызов, от которого зависит список агентов, упал не потому, что
+        // объект исчез (not_found), — тогда архив/восстановление считают Rex «неизвестным» (D12).
+        AtomicBoolean gaps = new AtomicBoolean(list.sessions() == null);
         List<SessionView> views = new ArrayList<>();
         for (var e : viewCalls.entrySet()) {
-            SessionView v = await(e.getValue(), SessionView.class);   // null — сессию уже закрыли
+            SessionView v = await(e.getValue(), SessionView.class, gaps);   // null — сессию уже закрыли
             if (v != null) views.add(v);
         }
 
@@ -290,6 +296,7 @@ public class RexSource implements Source {
         Map<String, CompletableFuture<JsonNode>> statusCalls = new LinkedHashMap<>();
         Map<String, String> sessionOf = new HashMap<>();
         for (SessionView v : views) {
+            if (!RexSnapshotMapper.structurallyComplete(v)) gaps.set(true);   // нет списка — не «пусто»
             for (WindowView w : v.windows() != null ? v.windows() : List.<WindowView>of()) {
                 for (var b : RexSnapshotMapper.blocksOf(w)) {
                     if (b.creatorName() != null && !RexProtocol.TERMINAL.equals(b.creatorName())) continue;
@@ -300,7 +307,8 @@ public class RexSource implements Source {
         }
         Map<String, List<StatusRecord>> records = new HashMap<>();
         for (var e : statusCalls.entrySet()) {
-            ProgramStatus ps = await(e.getValue(), ProgramStatus.class);
+            ProgramStatus ps = await(e.getValue(), ProgramStatus.class, gaps);
+            if (ps != null && ps.records() == null) gaps.set(true);   // ответ без records — неизвестно
             if (ps != null && ps.records() != null && !ps.records().isEmpty()) records.put(e.getKey(), ps.records());
         }
 
@@ -308,10 +316,13 @@ public class RexSource implements Source {
         // (process), а не из pwd: pwd сообщают только настроенные шеллы, агенты (Claude Code) — нет.
         Map<String, CompletableFuture<JsonNode>> titleCalls = new HashMap<>();
         Map<String, CompletableFuture<JsonNode>> processCalls = new HashMap<>();
+        Map<String, CompletableFuture<JsonNode>> resumeCalls = new HashMap<>();
         for (String blockId : records.keySet()) {
             String sid = sessionOf.get(blockId);
             titleCalls.put(blockId, blockCall(sid, blockId, "title"));
             processCalls.put(blockId, blockCall(sid, blockId, "process"));
+            // команда перезапуска — источник session id (кандидата) для записей сессий
+            resumeCalls.put(blockId, blockCall(sid, blockId, "program_resume_records"));
         }
         Map<String, Map<String, BlockData>> blocksBySession = new HashMap<>();
         Map<String, String> titles = new HashMap<>();
@@ -319,11 +330,14 @@ public class RexSource implements Source {
             String blockId = e.getKey();
             TitleResult t = await(titleCalls.get(blockId), TitleResult.class);
             ProcessResult p = await(processCalls.get(blockId), ProcessResult.class);
+            ResumeRecords rr = await(resumeCalls.get(blockId), ResumeRecords.class, gaps);
+            if (rr != null && rr.records() == null) gaps.set(true);
+            List<ResumeRecord> resume = (rr != null && rr.records() != null) ? rr.records() : List.of();
             String cwd = (p != null && p.foreground() != null) ? p.foreground().cwd() : null;
             String title = t != null ? t.title() : null;
             if (title != null) titles.put(blockId, title);
             blocksBySession.computeIfAbsent(sessionOf.get(blockId), k -> new HashMap<>())
-                    .put(blockId, new BlockData(e.getValue(), title, cwd));
+                    .put(blockId, new BlockData(e.getValue(), title, cwd, resume));
         }
 
         List<SessionData> sessions = new ArrayList<>();
@@ -334,7 +348,7 @@ public class RexSource implements Source {
         RexSnapshotMapper.Result r = RexSnapshotMapper.map(sessions, cfg.rexGrouping());
         announce(Health.CONNECTED, "[" + cfg.id() + "] connected to Rex at " + target()
                 + " — " + r.workspaces().size() + " session(s), " + r.agents().size() + " agent(s)");
-        registry.applyFrame(cfg.id(), Instant.now().getEpochSecond(), r.workspaces(), r.agents(), true);
+        registry.applyFrame(cfg, Instant.now().getEpochSecond(), r.workspaces(), r.agents(), true, !gaps.get());
         if (labels != null) syncLabels(views, records, titles);
     }
 
@@ -443,6 +457,17 @@ public class RexSource implements Source {
      * Ответ про отдельную сессию/блок: если объект исчез между запросами (not_found и т.п.) —
      * null, а не провал всего снимка. Обрыв соединения и таймаут пробрасываются.
      */
+    /** Как {@link #await(CompletableFuture, Class)}, но отказ не из-за исчезновения объекта — пробел в кадре. */
+    private <T> T await(CompletableFuture<JsonNode> f, Class<T> type, AtomicBoolean gaps) throws Exception {
+        try {
+            return RexProtocol.MAPPER.treeToValue(get(f), type);
+        } catch (RexCallException e) {
+            log.debug("[{}] Rex call failed: {}", cfg.id(), e.getMessage());
+            if (!"not_found".equals(e.code)) gaps.set(true);
+            return null;
+        }
+    }
+
     private <T> T await(CompletableFuture<JsonNode> f, Class<T> type) throws Exception {
         try {
             return RexProtocol.MAPPER.treeToValue(get(f), type);

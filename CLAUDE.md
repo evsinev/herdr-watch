@@ -47,6 +47,17 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   `rexStatusEmoji` (off by default) — the app's **only write anywhere**: `RexWindowLabels`
   prefixes Rex window labels with the agent status emoji (`session.set_window_label`) and
   restores them when the source stops.
+- **Session records** (`sessions/`, change `add-session-archive`): sources attach a
+  `SessionRef` to `AgentInfo` (herdr `agent_session` → `confirmed`; Rex
+  `program_resume_records` → `candidate`, `--fork-session` ignored). `SessionRecorder` observes
+  `FrameApplied` and keeps **one record per conversation per session store**
+  (`HostDef.effectiveSessionStore()`: `local` for local hosts, `host:<id>` for remote ones unless
+  named) in `~/.config/herdr-watch/sessions.json` (`SessionRecordStore`, atomic, written only on
+  change), plus live placements in memory. A host re-pointed in Settings has an unconfirmed store
+  binding (`sessionStoreEndpoint`) and records nothing until confirmed. `LaunchArgsCapture` reads
+  `pane.process_info` through `HerdrControl` (same transport as the host's source) and strips the
+  conversation-choosing flags. `HostState.complete` (internal) — a frame with a missing list or a
+  failed per-agent call is "unknown", never "empty". REST: `SessionsResource` (`/api/sessions`).
 - **Registry** — single source of truth (in-memory `ConcurrentHashMap` + Mutiny
   `BroadcastProcessor`); emits `snapshot` / `host_update` / `host_remove`. For the
   quota it keeps the latest reading **per source** and publishes the most recently
@@ -136,6 +147,9 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   ОДНОГО окна отвергаются. Опора — свойства данных, а не версии клиента: утилизация внутри
   окна не убывает, время сброса движется только вперёд. An absent window is `null`/omitted, never zero. The Snapshot API forbids
   `null` (§3.4), so `SnapshotProjection.projectUsage` omits absent windows from the array.
+- Session data from a machine (session id, cwd, flags) is untrusted for **every** receiver:
+  shell (only via `Shell.quote`/`join`), file paths (ids must match `SessionRefs.ID`; local file
+  names come from record UUIDs), and the terminal line editor (no C0/C1/DEL — `LaunchArgs.hasControlChars`).
 - Secrets (Telegram token/chat id) come from **env only** (`TELEGRAM_*`), never the
   state file or UI.
 - The pull source reads the Claude Code credential and **never** writes, refreshes or
@@ -198,8 +212,11 @@ ClaudeCliVersion,PullOutcome}.java`,
 `source/{Source,AbstractHerdrSource,SshSource,LocalSource,SourceManager}.java`,
 `source/{SocketSource,SocketDuplex,HerdrProtocol,HerdrSnapshotMapper}.java` (herdr socket),
 `source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,RexWindowLabels,WebSocketClient}.java` (Rex),
+`source/{HerdrControl,Shell}.java` (one-off herdr requests, the only shell-quoting helper),
+`sessions/{SessionRecord,SessionKey,Placement,SessionRecordStore,SessionRecorder,SessionRefs,
+LaunchArgs,LaunchArgsCapture,HostFreshness}.java`,
 `Registry.java`, `FrameApplied.java`, `HostStore.java`, `HostsConfig.java`,
-`http/{StreamResource,ServersResource,ClaudeUsageResource,SnapshotResource}.java`,
+`http/{StreamResource,ServersResource,SessionsResource,ClaudeUsageResource,SnapshotResource}.java`,
 `model/{Model,HostDef}.java`,
 `TelegramConfig.java`, `notify/TelegramNotifier.java`, `NativeReflectionConfig.java`,
 `src/main/resources/application.yaml`, `pom.xml` (profiles `uber`, `native`;

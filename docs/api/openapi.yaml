@@ -79,6 +79,82 @@ paths:
       responses:
         "200":
           description: OK
+  /api/sessions:
+    get:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: agent
+        in: query
+        schema:
+          type: string
+      - name: machine
+        in: query
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: sort
+        in: query
+        schema:
+          type: string
+      - name: state
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SessionView"
+  /api/sessions/{id}:
+    get:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+    delete:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+    patch:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionPatch"
+      responses:
+        "200":
+          description: OK
   /api/stream:
     get:
       tags:
@@ -303,6 +379,55 @@ components:
           type: string
         rexStatusEmoji:
           type: boolean
+        sessionStore:
+          type: string
+        confirmSessionStore:
+          type: boolean
+    LivePlacement:
+      type: object
+      properties:
+        hostId:
+          type: string
+        backend:
+          type: string
+        paneId:
+          type: string
+        workspaceId:
+          type: string
+        tabId:
+          type: string
+        status:
+          type: string
+        confirmed:
+          type: boolean
+        title:
+          type: string
+        health:
+          type: string
+        observedAt:
+          format: int64
+          type: integer
+        fresh:
+          type: boolean
+    Placement:
+      type: object
+      properties:
+        hostId:
+          type: string
+        backend:
+          type: string
+        paneId:
+          type: string
+        workspaceId:
+          type: string
+        tabId:
+          type: string
+        status:
+          type: string
+        confirmed:
+          type: boolean
+        title:
+          type: string
     ServerView:
       type: object
       properties:
@@ -332,11 +457,83 @@ components:
           type: string
         rexStatusEmoji:
           type: boolean
+        sessionStore:
+          type: string
+        effectiveSessionStore:
+          type: string
+        sessionStoreConfirmed:
+          type: boolean
         health:
           type: string
         lastUpdate:
           format: int64
           type: integer
+    SessionPatch:
+      type: object
+      properties:
+        launchArgs:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
+    SessionView:
+      type: object
+      properties:
+        id:
+          type: string
+        sessionStore:
+          type: string
+        agentKind:
+          type: string
+        sessionRefKind:
+          type: string
+        agentSessionId:
+          type: string
+        refConfidence:
+          type: string
+        cwd:
+          type: string
+        workspaceLabel:
+          type: string
+        branch:
+          type: string
+        worktree:
+          type: boolean
+        launchArgs:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+        lastStatus:
+          type: string
+        firstSeenAt:
+          format: int64
+          type: integer
+        lastActivityAt:
+          format: int64
+          type: integer
+        archivedAt:
+          format: int64
+          type: integer
+        restoredAt:
+          format: int64
+          type: integer
+        transcriptBackup:
+          type: boolean
+        lastError:
+          type: string
+        note:
+          type: string
+        lastPlacement:
+          $ref: "#/components/schemas/Placement"
+        placements:
+          type: array
+          items:
+            $ref: "#/components/schemas/LivePlacement"
+        liveStatus:
+          type: string
     SnapshotAgent:
       description: Полная запись агента (профиль full)
       required:

@@ -1,5 +1,9 @@
 package com.payneteasy.herdrwatch.source;
 
+import com.payneteasy.herdrwatch.model.Model.SessionRef;
+import com.payneteasy.herdrwatch.sessions.SessionRefs;
+import com.payneteasy.herdrwatch.source.RexProtocol.ResumeRecord;
+
 import com.payneteasy.herdrwatch.model.Model.AgentInfo;
 import com.payneteasy.herdrwatch.model.Model.WorkspaceInfo;
 import com.payneteasy.herdrwatch.model.RexGrouping;
@@ -30,7 +34,11 @@ final class RexSnapshotMapper {
     private RexSnapshotMapper() {}
 
     /** Что известно об одном терминальном блоке. title/cwd — null, если неизвестны. cwd — путь или file://-URL. */
-    record BlockData(List<StatusRecord> records, String title, String cwd) {}
+    record BlockData(List<StatusRecord> records, String title, String cwd, List<ResumeRecord> resume) {
+        BlockData(List<StatusRecord> records, String title, String cwd) {
+            this(records, title, cwd, List.of());
+        }
+    }
 
     /** Сессия + данные её блоков (по полному block_id). number — порядковый номер с 1. */
     record SessionData(int number, SessionView view, Map<String, BlockData> blocks) {}
@@ -70,6 +78,7 @@ final class RexSnapshotMapper {
                     String kind = firstNonBlank(rec.effectiveApp(), rec.app());
                     String tabId = shortId(w.windowId());
                     String cwd = path(data.cwd());
+                    SessionRef ref = session(data.resume());
 
                     if (grouping == RexGrouping.AGENT) {
                         // группа = сессия агента; в строке — текущее занятие, а не то же название
@@ -77,9 +86,9 @@ final class RexSnapshotMapper {
                         String doing = firstNonBlank(rec.msg(), title);
                         workspaces.add(new WorkspaceInfo(
                                 paneId, session, ++agentNumber, status, false, 1, 1, List.of()));
-                        agents.add(new AgentInfo(doing, kind, status, paneId, tabId, paneId, focused, cwd));
+                        agents.add(new AgentInfo(doing, kind, status, paneId, tabId, paneId, focused, cwd, ref));
                     } else {
-                        agents.add(new AgentInfo(title, kind, status, wsId, tabId, paneId, focused, cwd));
+                        agents.add(new AgentInfo(title, kind, status, wsId, tabId, paneId, focused, cwd, ref));
                     }
                 }
             }
@@ -90,6 +99,33 @@ final class RexSnapshotMapper {
             }
         }
         return new Result(workspaces, agents);
+    }
+
+    /**
+     * Вид сессии пришёл со всеми списками: окна, слои окна, блоки слоя. Отсутствующий список —
+     * «неизвестно», а не «пусто»: такой кадр не годится для решения «разговор не запущен» (D12).
+     */
+    static boolean structurallyComplete(SessionView v) {
+        if (v.windows() == null) return false;
+        for (WindowView w : v.windows()) {
+            if (w == null || w.layers() == null) return false;
+            for (LayerView l : w.layers()) {
+                if (l == null || l.blocks() == null) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Разговор агента по команде перезапуска Rex — только кандидат (design D1): берём выбранную
+     * запись ({@code chosen}), разбор строгий, {@code --fork-session} и неразборчивое — null.
+     */
+    static SessionRef session(List<ResumeRecord> resume) {
+        if (resume == null) return null;
+        for (ResumeRecord r : resume) {
+            if (Boolean.TRUE.equals(r.chosen())) return SessionRefs.fromResumeCommand(r.command());
+        }
+        return null;
     }
 
     /** Все блоки окна во всех слоях (плиточном и плавающих), без дублей не бывает — блок в одном слое. */
