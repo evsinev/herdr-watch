@@ -93,6 +93,14 @@ herdr-watch:
   # без bash/jq, кросс-платформенно (в т.ч. Windows: Java AF_UNIX SocketChannel).
   # Личный fleet разработчика вынесен в профиль "%dev" (ниже), чтобы не попадать в
   # скачиваемый бинарь. Свои хосты пользователь добавляет в Settings (state-файл).
+  # Архив и восстановление сессий агентов (design D3, D5, D6).
+  sessions:
+    transcript-backup: true    # копия транскрипта Claude Code при архиве (cleanupPeriodDays его удалит)
+    restore-timeout: 60s
+    resume:                    # {args} — сохранённые флаги запуска, {id} — session id
+      claude: "claude {args} --resume {id}"
+      codex: "codex {args} resume {id}"
+      opencode: "opencode {args} --session {id}"
   hosts:
     - id: local
       host: local              # ярлык (для local ssh-таргет не используется)

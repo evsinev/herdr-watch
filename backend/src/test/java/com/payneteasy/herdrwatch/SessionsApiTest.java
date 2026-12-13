@@ -124,4 +124,29 @@ class SessionsApiTest {
         store.compute(new SessionKey("local", "claude", "id", "id-active-1"), r -> r.toBuilder().note("n").build());
         org.junit.jupiter.api.Assertions.assertEquals(before.size(), store.all().size());
     }
+
+    @Test
+    void actionsAnswerWithTheirStatusAndReason() {
+        given().when().post("/api/sessions/nope/archive").then().statusCode(404).body("errors.action", notNullValue());
+        given().when().post("/api/sessions/x1/archive").then().statusCode(409)
+                .body("errors.action", org.hamcrest.Matchers.containsString("only active"));
+        given().when().post("/api/sessions/a1/archive").then().statusCode(409)
+                .body("errors.action", org.hamcrest.Matchers.containsString("not open anywhere"));
+        given().contentType("application/json").body("{}").when().post("/api/sessions/a1/restore")
+                .then().statusCode(409).body("errors.action", org.hamcrest.Matchers.containsString("only archived"));
+        // архивная запись без последнего размещения и без указанного хоста — выбрать хост
+        given().contentType("application/json").body("{}").when().post("/api/sessions/x1/restore")
+                .then().statusCode(422).body("errors.action", org.hamcrest.Matchers.containsString("choose a host"));
+        given().contentType("application/json").body("{\"host\":\"no-such-host\"}").when().post("/api/sessions/x1/restore")
+                .then().statusCode(422);
+        given().when().get("/api/sessions/a1/preview").then().statusCode(409);
+    }
+
+    @Test
+    void viewCarriesTheCopyableResumeCommand() {
+        store.update("x1", r -> r.toBuilder().launchArgs(List.of("--model", "opus")).build());
+        given().when().get("/api/sessions/x1").then().statusCode(200)
+                .body("resumeCommandLine", equalTo("cd '/Users/u/svn/grafana' && 'claude' '--model' 'opus' '--resume' 'id-archived-1'"));
+        given().when().get("/api/sessions/x2").then().body("resumeCommandLine", nullValue());   // флаги неизвестны
+    }
 }

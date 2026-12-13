@@ -96,7 +96,7 @@ public class Registry {
             // при DEGRADED сохраняем предыдущий снапшот, не затираем пустотой
             List<WorkspaceInfo> newWs = herdrOk ? ws : prev.workspaces();
             List<AgentInfo> newAg = herdrOk ? ag : prev.agents();
-            HostState updated = prev.withFrame(h, ts, newWs, newAg, herdrOk && complete);
+            HostState updated = prev.withFrame(h, ts, newWs, newAg, herdrOk && complete, source);
             emit("host_update", updated);
             cap[0] = prev;
             cap[1] = updated;

@@ -160,7 +160,7 @@ class SessionRecorderTest {
     void archivedConversationOpenedAgainBecomesActive() {
         recorder.apply(HERDR_LOCAL, frame(HERDR_LOCAL, agent("w1:p1", "idle", "/x", confirmed(ID))), 1000);
         SessionRecord r = store.all().get(0);
-        store.save(r.toBuilder().state(State.ARCHIVED).archivedAt(1500L).build());
+        store.save(r.toBuilder().state(State.ARCHIVED).archivedAt(50L).build());   // кадр (ts 100) — позже архива
         recorder.apply(HERDR_LOCAL, frame(HERDR_LOCAL, agent("w1:p9", "idle", "/x", confirmed(ID))), 2000);
         assertEquals(State.ACTIVE, store.all().get(0).state());
     }

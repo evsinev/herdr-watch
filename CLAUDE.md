@@ -60,7 +60,13 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   failed per-agent call is "unknown", never "empty". REST: `SessionsResource` (`/api/sessions`). Actions on a machine go through `adapters/` (`AgentBackend`): `HerdrTuiBackend` closes
   only the verified pane under the close contract and opens a workspace + typed resume line; live
   check `HerdrTuiBackendLiveTest` runs only with `-Dherdr.live=true` and touches only its own
-  `hw-test-…` workspaces.
+  `hw-test-…` workspaces. `SessionActions` runs archive (checks → current process flags → transcript
+  backup → persist `ARCHIVING` → close under contract → `ARCHIVED`) and restore (every store host
+  confirmed + fresh + complete, no live agent of that kind without a session ref, fresh `listAgents`
+  of the target → resume argv from `herdr-watch.sessions.resume` templates → cwd and transcript on
+  the machine (`MachineFiles`, `TranscriptBackups`) → `RESTORING` → open → wait for a confirmed
+  placement → `ACTIVE`/`FAILED`), one action per conversation (lock by `SessionKey`); unknown host
+  state is always 503, `force` skips only the agent-status check.
 - **Registry** — single source of truth (in-memory `ConcurrentHashMap` + Mutiny
   `BroadcastProcessor`); emits `snapshot` / `host_update` / `host_remove`. For the
   quota it keeps the latest reading **per source** and publishes the most recently
@@ -219,7 +225,8 @@ ClaudeCliVersion,PullOutcome}.java`,
 `adapters/{AgentBackend,BackendException,HerdrTuiBackend,NotImplementedBackend,AgentBackends}.java`
 (archive/restore runtimes; herdr-core and Rex are 501 stubs),
 `sessions/{SessionRecord,SessionKey,Placement,SessionRecordStore,SessionRecorder,SessionRefs,
-LaunchArgs,LaunchArgsCapture,HostFreshness}.java`,
+LaunchArgs,LaunchArgsCapture,HostFreshness,SessionActions,ResumeCommands,TranscriptBackups,
+SessionsConfig}.java`, `source/MachineFiles.java`,
 `Registry.java`, `FrameApplied.java`, `HostStore.java`, `HostsConfig.java`,
 `http/{StreamResource,ServersResource,SessionsResource,ClaudeUsageResource,SnapshotResource}.java`,
 `model/{Model,HostDef}.java`,

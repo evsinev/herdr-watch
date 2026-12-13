@@ -1,0 +1,46 @@
+# Интеграционный тест 4.5 — NUC (nuc-2-nuc, herdr 0.8.2, Claude Code 2.1.337), 2026-12-13
+# Только своя тестовая сессия; через эндпоинты отдельного экземпляра herdr-watch (изолированный home).
+
+1. herdr-watch на :8092, хост nuc-2 (COMMAND, ssh nuc-2-nuc) → CONNECTED, хранилище host:nuc-2.
+2. На NUC: mktemp -d → /tmp/hw-test-restore-qsba; workspace create --label hw-test-restore → w1A, панель w1A:p1.
+3. В w1A:p1 запущен claude; подтверждено доверие к пустой тестовой папке; объявление autocompact закрыто Esc
+   (без выбора — настройки не менялись). herdr сообщил agent_session 2e7054f4-81a8-43d5-937f-6329eeb62f97.
+4. Маркер: агенту отправлено «запомни кодовое слово HW-1CB7E9»; в транскрипте маркер есть.
+5. GET /api/sessions?q=hw-test-restore → одна запись, ACTIVE, launchArgs [] (сняты), размещение nuc-2/w1A:p1 confirmed, fresh.
+6. GET /preview → экран панели. POST /archive → 200 ARCHIVED; копия транскрипта 320174 байт
+   (= размеру на NUC в момент копии); workspace w1A на NUC закрыт; транскрипт на NUC на месте.
+7. POST /restore {} → 202 RESTORING → ACTIVE (restoredAt), новое размещение nuc-2/w1B:p1;
+   процесс в панели: `claude --resume 2e7054f4-81a8-43d5-937f-6329eeb62f97`.
+8. Вопрос восстановленному агенту «какое кодовое слово?» → ответ "HW-1CB7E9". Разговор продолжился.
+9. Уборка: POST /archive?backup=false → ARCHIVED, панель w1B:p1 закрыта; hw-test workspace на NUC: нет.
+   Остались: пустой каталог /tmp/hw-test-restore-qsba и транскрипт теста в ~/.claude/projects на NUC.
+
+## Дословные ответы прогона (выдержки)
+
+workspace create (NUC):
+  /tmp/hw-test-restore-qsba
+  {"id":"cli:workspace:create","result":{"root_pane":{...,"pane_id":"w1A:p1",...,"workspace_id":"w1A"},...,"workspace":{...,"label":"hw-test-restore"...}}}
+agent list после запуска claude в w1A:p1 (до любых действий — сверка id):
+  claude idle {'agent': 'claude', 'kind': 'id', 'source': 'herdr:claude', 'value': '2e7054f4-81a8-43d5-937f-6329eeb62f97'}
+транскрипт после маркера:
+  -rw------- 1 nuc nuc 320174 ... /home/nuc/.claude/projects/-tmp-hw-test-restore-qsba/2e7054f4-81a8-43d5-937f-6329eeb62f97.jsonl
+  grep -c HW-1CB7E9 → 6
+GET /api/sessions?q=hw-test-restore (сверка перед архивом: та же сессия, своя панель):
+  d72acb37-40d5-49b1-8251-9f50980525f5 ACTIVE done 2e7054f4-81a8-43d5-937f-6329eeb62f97 host:nuc-2 /tmp/hw-test-restore-qsba [] [('nuc-2', 'w1A:p1', True, True)]
+POST /api/sessions/d72acb37-…/archive:
+  HTTP 200 / ARCHIVED 1797126855 backup= True args= []
+  локальная копия: 320174 d72acb37-40d5-49b1-8251-9f50980525f5.jsonl
+  workspace get w1A → {"error":{"code":"workspace_not_found","message":"workspace w1A not found"}}
+POST /api/sessions/d72acb37-…/restore {}:
+  HTTP 202 → ACTIVE 1797126866 [('nuc-2', 'w1B:p1')] lastError None
+  ps -o args= (процесс панели w1B:p1) → claude --resume 2e7054f4-81a8-43d5-937f-6329eeb62f97
+вопрос «какое кодовое слово?» → последняя реплика ассистента в транскрипте: "text":"HW-1CB7E9"
+уборка POST /archive?backup=false → HTTP 200 ARCHIVED; workspace list NUC → workspaces 11, hw-test left: []
+
+## Возврат копии по ssh (после ревью раунда 8), 2026-12-13
+MachineFilesLiveTest -Dmachine.live.host=nuc-2-nuc -Dmachine.live.dir=/tmp/hw-test-restore-qsba:
+  Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+  isDirectory(тестовый каталог)=true, несуществующий=false; size(новый путь)=null;
+  uploadIfAbsent → файл в "/tmp/hw-test-restore-qsba/sub dir/hw copy-back <uuid>.jsonl" (15 байт, = источнику);
+  download → то же содержимое; повторный uploadIfAbsent → IOException, размер прежний.
+  ls "sub dir/": один файл, временных .hw-tmp.* нет.

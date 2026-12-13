@@ -155,6 +155,65 @@ paths:
       responses:
         "200":
           description: OK
+  /api/sessions/{id}/archive:
+    post:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: backup
+        in: query
+        schema:
+          type: boolean
+      - name: force
+        in: query
+        schema:
+          default: false
+          type: boolean
+      responses:
+        "200":
+          description: OK
+  /api/sessions/{id}/preview:
+    get:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: lines
+        in: query
+        schema:
+          format: int32
+          default: 15
+          type: integer
+      responses:
+        "200":
+          description: OK
+  /api/sessions/{id}/restore:
+    post:
+      tags:
+      - Sessions Resource
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestoreRequest"
+      responses:
+        "200":
+          description: OK
   /api/stream:
     get:
       tags:
@@ -428,6 +487,11 @@ components:
           type: boolean
         title:
           type: string
+    RestoreRequest:
+      type: object
+      properties:
+        host:
+          type: string
     ServerView:
       type: object
       properties:
@@ -533,6 +597,8 @@ components:
           items:
             $ref: "#/components/schemas/LivePlacement"
         liveStatus:
+          type: string
+        resumeCommandLine:
           type: string
     SnapshotAgent:
       description: Полная запись агента (профиль full)

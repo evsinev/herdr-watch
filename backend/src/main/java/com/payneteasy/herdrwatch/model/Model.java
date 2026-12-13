@@ -101,25 +101,33 @@ public final class Model {
             // Кадр полный: все списки пришли списками и ни один вызов по агенту не упал.
             // Внутреннее (наружу не сериализуется): «неполный» значит «неизвестно», а не
             // «агентов нет» — по нему решают архив/восстановление (design D12).
-            @JsonIgnore boolean complete
+            @JsonIgnore boolean complete,
+            // Конфигурация, с которой был запущен источник последнего кадра (внутреннее). Кадр
+            // источника со старой конфигурацией не делает перенастроенный хост «свежим» (D12/D13).
+            @JsonIgnore HostDef source
     ) {
         public HostState(String id, String host, Health health, Long lastUpdate,
                          List<WorkspaceInfo> workspaces, List<AgentInfo> agents) {
-            this(id, host, health, lastUpdate, workspaces, agents, false);
+            this(id, host, health, lastUpdate, workspaces, agents, false, null);
+        }
+
+        public HostState(String id, String host, Health health, Long lastUpdate,
+                         List<WorkspaceInfo> workspaces, List<AgentInfo> agents, boolean complete) {
+            this(id, host, health, lastUpdate, workspaces, agents, complete, null);
         }
 
         /** Начальное состояние до первого кадра. */
         public static HostState initial(String id, String host) {
-            return new HostState(id, host, Health.UNREACHABLE, null, List.of(), List.of(), false);
+            return new HostState(id, host, Health.UNREACHABLE, null, List.of(), List.of(), false, null);
         }
 
         public HostState withHealth(Health h) {
-            return new HostState(id, host, h, lastUpdate, workspaces, agents, complete);
+            return new HostState(id, host, h, lastUpdate, workspaces, agents, complete, source);
         }
 
-        public HostState withFrame(Health h, Long ts,
-                                   List<WorkspaceInfo> ws, List<AgentInfo> ag, boolean complete) {
-            return new HostState(id, host, h, ts, ws, ag, complete);
+        public HostState withFrame(Health h, Long ts, List<WorkspaceInfo> ws, List<AgentInfo> ag,
+                                   boolean complete, HostDef source) {
+            return new HostState(id, host, h, ts, ws, ag, complete, source);
         }
     }
 
