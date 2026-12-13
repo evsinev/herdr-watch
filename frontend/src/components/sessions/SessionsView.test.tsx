@@ -141,15 +141,16 @@ describe("Sessions screen", () => {
     expect(screen.getByRole("option", { name: "b" })).toBeInTheDocument();
   });
 
-  it("restores on a host of the same store; Rex is offered but disabled", async () => {
+  it("restores on a host of the same store, herdr or Rex", async () => {
     renderAt("/sessions?state=archived&q=cassandra");
     await waitFor(() => expect(bodyRows()).toHaveLength(1));
     await userEvent.click(within(bodyRows()[0]).getByRole("button", { name: "Restore" }));
     const local = await screen.findByRole("radio", { name: /local/ });
     expect(local).toBeChecked();
-    expect(screen.getByRole("radio", { name: /m1/ })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Restore on local" }));
-    expect(api.restore).toHaveBeenCalledWith("arch-y", "local");
+    expect(screen.getByRole("radio", { name: /m1 · rex/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole("radio", { name: /m1 · rex/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Restore on m1" }));
+    expect(api.restore).toHaveBeenCalledWith("arch-y", "m1");
   });
 
   it("copies the resume command of an archived row", async () => {

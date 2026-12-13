@@ -224,8 +224,16 @@ class RexSnapshotMapperTest {
     void missingListsInASessionViewAreNotEmpty() throws Exception {
         SessionView full = RexProtocol.MAPPER.readValue(VIEW, SessionView.class);
         org.junit.jupiter.api.Assertions.assertTrue(RexSnapshotMapper.structurallyComplete(full));
-        SessionView noWindows = RexProtocol.MAPPER.readValue("{\"session_id\":\"session:x\"}", SessionView.class);
-        org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(noWindows));
+        // живой ответ Rex для сессии без окон: ни windows, ни active_window_id — пустая, но известная
+        SessionView noWindows = RexProtocol.MAPPER.readValue(
+                "{\"revision\":37,\"session_id\":\"session:x\",\"label\":\"ldap on spb-1\"}", SessionView.class);
+        org.junit.jupiter.api.Assertions.assertTrue(RexSnapshotMapper.structurallyComplete(noWindows));
+        org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(
+                RexProtocol.MAPPER.readValue("{}", SessionView.class)), "{} без session_id — пустой ответ, не пустая сессия");
+        SessionView windowsMissing = RexProtocol.MAPPER.readValue(
+                "{\"session_id\":\"session:x\",\"active_window_id\":\"window:1\"}", SessionView.class);
+        org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(windowsMissing),
+                "активное окно названо, а списка окон нет — неполный ответ");
         SessionView noLayers = RexProtocol.MAPPER.readValue(
                 "{\"session_id\":\"session:x\",\"windows\":[{\"window_id\":\"window:1\"}]}", SessionView.class);
         org.junit.jupiter.api.Assertions.assertFalse(RexSnapshotMapper.structurallyComplete(noLayers));

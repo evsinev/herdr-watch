@@ -42,4 +42,5 @@ public class NotImplementedBackend implements AgentBackend {
     @Override public void closeSession(HostDef host, CloseRequest req) throws BackendException { throw no(); }
     @Override public OpenedSession openSession(HostDef host, OpenRequest req) throws BackendException { throw no(); }
     @Override public String preview(HostDef host, String paneId, int lines) throws BackendException { throw no(); }
+    @Override public List<String> launchArgv(HostDef host, String paneId, String kind) throws BackendException { throw no(); }
 }

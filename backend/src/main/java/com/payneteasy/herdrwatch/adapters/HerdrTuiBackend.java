@@ -5,6 +5,7 @@ import com.payneteasy.herdrwatch.adapters.BackendException.Kind;
 import com.payneteasy.herdrwatch.model.HostDef;
 import com.payneteasy.herdrwatch.model.Model.SessionRef;
 import com.payneteasy.herdrwatch.sessions.LaunchArgs;
+import com.payneteasy.herdrwatch.sessions.LaunchArgsCapture;
 import com.payneteasy.herdrwatch.sessions.SessionRefs;
 import com.payneteasy.herdrwatch.source.HerdrControl;
 import com.payneteasy.herdrwatch.source.Shell;
@@ -30,6 +31,7 @@ public class HerdrTuiBackend implements AgentBackend {
         String[] workspaceCreate(HostDef host, String cwd, String label) throws IOException;
         void paneRun(HostDef host, String paneId, String line) throws IOException;
         String paneRead(HostDef host, String paneId, int lines) throws IOException;
+        List<List<String>> foregroundArgv(HostDef host, String paneId) throws IOException;
     }
 
     static final Ops HERDR = new Ops() {
@@ -40,6 +42,9 @@ public class HerdrTuiBackend implements AgentBackend {
         }
         @Override public void paneRun(HostDef h, String p, String line) throws IOException { HerdrControl.paneRun(h, p, line); }
         @Override public String paneRead(HostDef h, String p, int n) throws IOException { return HerdrControl.paneRead(h, p, n); }
+        @Override public List<List<String>> foregroundArgv(HostDef h, String p) throws IOException {
+            return HerdrControl.foregroundArgv(h, p);
+        }
     };
 
     static final int MAX_LABEL = 80;
@@ -82,33 +87,20 @@ public class HerdrTuiBackend implements AgentBackend {
 
     @Override
     public void closeSession(HostDef host, CloseRequest req) throws BackendException {
-        List<LiveAgent> matches = new ArrayList<>();
-        for (LiveAgent a : listAgents(host)) {
-            SessionRef r = a.session();
-            if (r != null && r.confirmed() && r.agent().equals(req.agentKind())
-                    && r.kind().equals(req.sessionRefKind()) && r.id().equals(req.sessionId())) {
-                matches.add(a);
-            }
-        }
-        if (matches.isEmpty()) {
-            throw new BackendException(Kind.CONFLICT, "the session is not running on " + host.id() + " any more");
-        }
-        if (matches.size() > 1) {
-            throw new BackendException(Kind.CONFLICT, "the session is open in " + matches.size()
-                    + " panes on " + host.id() + " — close the extra ones first");
-        }
-        LiveAgent m = matches.get(0);
-        if (!m.paneId().equals(req.paneId())) {
-            throw new BackendException(Kind.CONFLICT, "the session moved to pane " + m.paneId() + " — reload and retry");
-        }
-        String status = m.status() == null ? "unknown" : m.status().toLowerCase();
-        if (!req.force() && !status.equals("idle") && !status.equals("done")) {
-            throw new BackendException(Kind.CONFLICT, "the agent is " + status + " — archive it when it is idle or done");
-        }
+        LiveAgent m = CloseContract.verify(host.id(), listAgents(host), req);
         try {
             ops.paneClose(host, m.paneId());
         } catch (IOException e) {
             throw new BackendException(Kind.UNAVAILABLE, "herdr did not close pane " + m.paneId() + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public List<String> launchArgv(HostDef host, String paneId, String agentKind) throws BackendException {
+        try {
+            return LaunchArgsCapture.pick(agentKind, ops.foregroundArgv(host, paneId));
+        } catch (IOException e) {
+            throw new BackendException(Kind.UNAVAILABLE, "could not read the agent's command line: " + e.getMessage(), e);
         }
     }
 

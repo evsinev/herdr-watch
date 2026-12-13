@@ -58,8 +58,13 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   binding (`sessionStoreEndpoint`) and records nothing until confirmed. `LaunchArgsCapture` reads
   `pane.process_info` through `HerdrControl` (same transport as the host's source) and strips the
   conversation-choosing flags. `HostState.complete` (internal) — a frame with a missing list or a
-  failed per-agent call is "unknown", never "empty". REST: `SessionsResource` (`/api/sessions`). Actions on a machine go through `adapters/` (`AgentBackend`): `HerdrTuiBackend` closes
-  only the verified pane under the close contract and opens a workspace + typed resume line; live
+  failed per-agent call is "unknown", never "empty". REST: `SessionsResource` (`/api/sessions`). Actions on a machine go through `adapters/` (`AgentBackend`, shared `CloseContract`):
+  `HerdrTuiBackend` closes only the verified pane and opens a workspace + typed resume line;
+  `RexBackend` uses the host's existing Rex connection (`SourceManager.rexSource` → `RexSource.rpc`,
+  never the `rex` CLI), closes only the agent's block and restores into a new Rex session whose
+  terminal runs the argv directly (`options.command`, no shell line); launch flags come from the
+  restart command Claude reports. A Rex session without windows has neither `windows` nor
+  `active_window_id` — that is empty, not incomplete; live
   check `HerdrTuiBackendLiveTest` runs only with `-Dherdr.live=true` and touches only its own
   `hw-test-…` workspaces. `SessionActions` runs archive (checks → current process flags → transcript
   backup → persist `ARCHIVING` → close under contract → `ARCHIVED`) and restore (every store host
@@ -224,8 +229,9 @@ ClaudeCliVersion,PullOutcome}.java`,
 `source/{SocketSource,SocketDuplex,HerdrProtocol,HerdrSnapshotMapper}.java` (herdr socket),
 `source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,RexWindowLabels,WebSocketClient}.java` (Rex),
 `source/{HerdrControl,Shell}.java` (one-off herdr requests, the only shell-quoting helper),
-`adapters/{AgentBackend,BackendException,HerdrTuiBackend,NotImplementedBackend,AgentBackends}.java`
-(archive/restore runtimes; herdr-core and Rex are 501 stubs),
+`adapters/{AgentBackend,BackendException,CloseContract,HerdrTuiBackend,RexBackend,NotImplementedBackend,AgentBackends}.java`
+(archive/restore runtimes; herdr-core is a 501 stub), `source/RexControl.java` (strict Rex listing,
+close/open/screen over the host's `RexSource.rpc`),
 `sessions/{SessionRecord,SessionKey,Placement,SessionRecordStore,SessionRecorder,SessionRefs,
 LaunchArgs,LaunchArgsCapture,HostFreshness,SessionActions,ResumeCommands,TranscriptBackups,
 SessionsConfig}.java`, `source/MachineFiles.java`,

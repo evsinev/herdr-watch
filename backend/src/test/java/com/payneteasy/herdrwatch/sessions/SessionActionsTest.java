@@ -73,6 +73,7 @@ class SessionActionsTest {
             return new OpenedSession("wN", "wN:p1");
         }
         @Override public String preview(HostDef h, String pane, int n) { return "screen of " + pane; }
+        @Override public List<String> launchArgv(HostDef h, String pane, String kind) { return LaunchArgsCapture.pick(kind, procs); }
     }
 
     @BeforeEach
@@ -95,7 +96,6 @@ class SessionActionsTest {
         actions.stateOf = states::get;
         actions.backendFor = h -> h.dataSource() == DataSource.REX ? new NotImplementedBackend("REX", "Rex") : backend;
         actions.clock = () -> NOW;
-        actions.argvFetcher = (h, p) -> procs;
         actions.dirCheck = (h, p) -> dirExists;
         actions.resumeTemplates = Map.of("claude", "claude {args} --resume {id}");
         actions.backupByDefault = false;

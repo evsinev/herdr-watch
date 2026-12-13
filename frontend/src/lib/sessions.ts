@@ -239,6 +239,9 @@ function confirmedPlacements(s: SessionView): LivePlacement[] {
 
 const RUNTIME_LABEL: Record<string, string> = { REX: "Rex", HERDR_CORE: "herdr-core", HERDR_TUI: "herdr" };
 
+/** Рантаймы, которые умеют архивировать, восстанавливать и показывать терминал (herdr-core — пока нет). */
+export const ACTING_RUNTIMES = ["HERDR_TUI", "REX"];
+
 /** null — архив доступен; иначе текст подсказки к выключенной кнопке. */
 export function archiveBlock(s: SessionView): string | null {
   if (s.state !== "ACTIVE") return "Only active sessions can be archived";
@@ -250,7 +253,7 @@ export function archiveBlock(s: SessionView): string | null {
   }
   if (confirmed.length > 1) return `Open in ${confirmed.length} places — close the extra ones first`;
   const p = confirmed[0];
-  if (p.backend !== "HERDR_TUI") return `${RUNTIME_LABEL[p.backend] ?? p.backend} cannot archive sessions yet`;
+  if (!ACTING_RUNTIMES.includes(p.backend)) return `${RUNTIME_LABEL[p.backend] ?? p.backend} cannot archive sessions yet`;
   if (!p.fresh) return `State of ${p.hostId} is unknown (not connected or stale)`;
   if (p.status === "working") return "The agent is working — archive it when it is idle or done";
   if (p.status === "blocked") return "The agent is waiting for input — archive it when it is idle or done";
@@ -280,9 +283,7 @@ export function restoreTargets(s: SessionView, servers: ServerView[]): RestoreTa
   return same.map((server) => ({
     server,
     disabledReason:
-      server.dataSource === "rex"
-        ? "Rex cannot open terminals from herdr-watch yet"
-        : !server.sessionStoreConfirmed
+      !server.sessionStoreConfirmed
           ? "This host was re-pointed — confirm its session store in Settings"
           : server.health !== "CONNECTED"
             ? `${server.id} is not connected`

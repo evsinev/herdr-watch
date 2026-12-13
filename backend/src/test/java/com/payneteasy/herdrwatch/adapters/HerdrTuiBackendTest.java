@@ -44,6 +44,9 @@ class HerdrTuiBackendTest {
             if (runError != null) throw runError;
         }
         @Override public String paneRead(HostDef h, String p, int n) { calls.add("read " + p + " " + n); return "screen"; }
+        @Override public List<List<String>> foregroundArgv(HostDef h, String p) {
+            return List.of(List.of("-zsh"), List.of("claude", "--model", "opus", "--resume", ID));
+        }
     }
 
     static String agent(String pane, String status, String sessionId) {
@@ -159,14 +162,21 @@ class HerdrTuiBackendTest {
     }
 
     @Test
-    void rexAndHerdrCoreAreNotImplementedYet() {
+    void herdrCoreIsNotImplementedAndRexWithoutItsSourceIsUnavailable() {
         AgentBackends b = new AgentBackends();
         HostDef rexHost = new HostDef("m1", "local", "herdr", 2, 5, true, null, true, DataSource.REX, null);
-        for (AgentBackend stub : List.of(b.forHost(rexHost), b.byName("HERDR_CORE"))) {
-            BackendException e = assertThrows(BackendException.class,
-                    () -> stub.closeSession(rexHost, close("t-1", false)));
-            assertEquals(501, e.httpStatus());
-        }
+        assertEquals(501, assertThrows(BackendException.class,
+                () -> b.byName("HERDR_CORE").closeSession(rexHost, close("t-1", false))).httpStatus());
+        assertEquals("REX", b.forHost(rexHost).name());
+        assertEquals(503, assertThrows(BackendException.class,
+                () -> b.forHost(rexHost).closeSession(rexHost, close("t-1", false))).httpStatus());
         assertEquals("HERDR_TUI", b.forHost(HOST).name());
+    }
+
+    @Test
+    void launchArgvIsTheAgentsCommandLine() throws Exception {
+        assertEquals(List.of("claude", "--model", "opus", "--resume", ID),
+                new HerdrTuiBackend(new FakeOps()).launchArgv(HOST, "w1:p1", "claude"));
+        assertNull(new HerdrTuiBackend(new FakeOps()).launchArgv(HOST, "w1:p1", "codex"));
     }
 }

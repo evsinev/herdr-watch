@@ -104,7 +104,8 @@ describe("action availability", () => {
     expect(archiveBlock(session({ placements: [placement({ fresh: false })] }))).toMatch(/unknown/);
     expect(archiveBlock(session({ placements: [placement({ confirmed: false })] }))).toMatch(/not confirmed/);
     expect(archiveBlock(session({ placements: [placement(), placement({ paneId: "w2:p1" })] }))).toMatch(/2 places/);
-    expect(archiveBlock(session({ placements: [placement({ backend: "REX" })] }))).toMatch(/Rex cannot/);
+    expect(archiveBlock(session({ placements: [placement({ backend: "REX" })] }))).toBeNull();
+    expect(archiveBlock(session({ placements: [placement({ backend: "HERDR_CORE" })] }))).toMatch(/herdr-core cannot/);
     expect(archiveBlock(session({ placements: [] }))).toMatch(/not open anywhere/);
     expect(archiveBlock(session({ cwd: null }))).toMatch(/directory/);
     // разрешено только idle/done: неизвестный статус — не свободен
@@ -119,7 +120,7 @@ describe("action availability", () => {
     expect(restoreBlock(session())).toMatch(/Only archived/);
   });
 
-  it("restore targets are the hosts of the same store, last host first, Rex disabled", () => {
+  it("restore targets are the hosts of the same store, last host first, herdr and Rex alike", () => {
     const s = archived("x", 1, { lastPlacement: placement({ hostId: "local2" }) });
     const targets = restoreTargets(s, [
       server({ id: "local" }),
@@ -130,7 +131,7 @@ describe("action availability", () => {
       server({ id: "moved", sessionStoreConfirmed: false }),
     ]);
     expect(targets.map((t) => t.server.id)).toEqual(["local2", "local", "m1", "moved"]);
-    expect(targets.find((t) => t.server.id === "m1")?.disabledReason).toMatch(/Rex/);
+    expect(targets.find((t) => t.server.id === "m1")?.disabledReason).toBeNull();
     expect(targets.find((t) => t.server.id === "moved")?.disabledReason).toMatch(/re-pointed/);
     expect(targets.find((t) => t.server.id === "local")?.disabledReason).toBeNull();
   });

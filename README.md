@@ -356,7 +356,7 @@ How it works:
   Claude Code transcript (on by default), saves all of it, then closes **only that pane**, after a
   fresh check that the same session is still there. Anything failing before the close leaves the
   terminal untouched.
-- **Restore**: pick a host of the same session store; herdr-watch refuses if the session may
+- **Restore**: pick a host of the same session store (herdr or Rex); herdr-watch refuses if the session may
   already be running anywhere in the store (or a host's state is unknown), puts the transcript
   copy back if Claude deleted it, opens a workspace in the saved directory and runs
   `claude <flags> --resume <id>` (templates for `codex` and `opencode` too), then waits up to
@@ -365,7 +365,7 @@ How it works:
 | runtime | recorded | archive / restore |
 |---|---|---|
 | herdr TUI (`COMMAND`, `SOCKET` hosts) | yes (id reported by herdr) | **yes** |
-| Rex (`REX` hosts) | yes (id from the restart command Claude reports) | not yet (501) |
+| Rex (`REX` hosts) | yes (id from the restart command Claude reports) | **yes** — archive closes the agent's block; restore opens a new Rex session running the command directly |
 | herdr-core (`hc`) | not yet | not yet (501) |
 
 **Keep the transcripts.** Claude Code deletes transcripts older than `cleanupPeriodDays`

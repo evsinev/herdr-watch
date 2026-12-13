@@ -424,6 +424,36 @@ public class RexSource implements Source {
 
     // --- запросы ---
 
+    /** Подключён ли источник к Rex и подписан ли на события (можно звать {@link #rpc}). */
+    public boolean isAttached() {
+        return running && attached;
+    }
+
+    /** Конфигурация, с которой запущен источник. */
+    public HostDef config() {
+        return cfg;
+    }
+
+    /**
+     * Разовый запрос к Rex по уже открытому соединению источника — для адаптера архива и
+     * восстановления (одно соединение на хост). Ошибка Rex — {@link RexCallException} с кодом.
+     */
+    public JsonNode rpc(String method, Object payload) throws IOException {
+        if (!isAttached()) throw new IOException("not connected to Rex on " + cfg.id());
+        try {
+            return get(send(method, payload));
+        } catch (IOException e) {
+            throw e;
+        } catch (TimeoutException e) {
+            throw new IOException("Rex did not answer " + method + " in " + CALL_TIMEOUT_S + " s", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted", e);
+        } catch (Exception e) {
+            throw new IOException(e.toString(), e);
+        }
+    }
+
     private CompletableFuture<JsonNode> blockCall(String sessionId, String blockId, String method) {
         return send(RexProtocol.TERMINAL + "." + method, new BlockCall(sessionId, blockId, Map.of()));
     }
@@ -460,7 +490,10 @@ public class RexSource implements Source {
     /** Как {@link #await(CompletableFuture, Class)}, но отказ не из-за исчезновения объекта — пробел в кадре. */
     private <T> T await(CompletableFuture<JsonNode> f, Class<T> type, AtomicBoolean gaps) throws Exception {
         try {
-            return RexProtocol.MAPPER.treeToValue(get(f), type);
+            JsonNode n = get(f);
+            T v = (n == null || n.isNull()) ? null : RexProtocol.MAPPER.treeToValue(n, type);
+            if (v == null) gaps.set(true);   // пустой ответ — неизвестно, а не «объекта нет»
+            return v;
         } catch (RexCallException e) {
             log.debug("[{}] Rex call failed: {}", cfg.id(), e.getMessage());
             if (!"not_found".equals(e.code)) gaps.set(true);
@@ -502,8 +535,12 @@ public class RexSource implements Source {
     }
 
     /** Ошибка, которую вернул сам Rex на запрос (code — как в протоколе: not_found, conflict…). */
-    static final class RexCallException extends IOException {
+    public static final class RexCallException extends IOException {
         final String code;
+
+        public String code() {
+            return code;
+        }
 
         RexCallException(String code, String message) {
             super(code + ": " + message);

@@ -220,7 +220,7 @@ export function RestoreDialog({ session: s, servers, onClose, onDone }: DialogPr
                   />
                   <span className="flex flex-col gap-0.5">
                     <span className="font-sans text-[13px] text-ink">
-                      <span className="font-mono">{server.id}</span> · {server.dataSource === "rex" ? "Rex" : "herdr"}
+                      <span className="font-mono">{server.id}</span> · {server.dataSource === "rex" ? "rex" : "herdr tui"}
                       {server.local ? " · this machine" : ` · ${server.host}`}
                     </span>
                     <span className="font-sans text-[11.5px] text-muted">
