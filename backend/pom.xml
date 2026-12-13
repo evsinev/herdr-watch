@@ -115,6 +115,41 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>${compiler-plugin.version}</version>
             </plugin>
+            <!-- Тесты не трогают живые машины и файлы оператора: свой user.home, поэтому
+                 ~/.config/herdr-watch/{hosts,sessions,claude-usage}.json и дефолтные сокеты
+                 herdr/Rex указывают в target/test-home, а не в настоящий домашний каталог. -->
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <user.home>${project.build.directory}/test-home</user.home>
+                        <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <!-- *IT: @QuarkusIntegrationTest против собранного jar (с Quinoa-фронтом) — то, что
+                 @QuarkusTest без Quinoa проверить не может (SPA fallback). Запущенное приложение
+                 тоже изолировано: свой user.home и выключенный bootstrap-хост local (индекс 0),
+                 чтобы не подключаться к живому herdr. -->
+            <plugin>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <systemPropertyVariables>
+                        <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+                        <!-- случайный порт: :8081 может занимать запущенный herdr-watch оператора -->
+                        <quarkus.http.test-port>0</quarkus.http.test-port>
+                        <quarkus.test.arg-line>-Duser.home=target/it-home -Dherdr-watch.hosts[0].enabled=false</quarkus.test.arg-line>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 

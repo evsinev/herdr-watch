@@ -1,23 +1,23 @@
 import type { HostState } from "@/lib/types";
-import type { View } from "@/App";
+import { NavLink } from "react-router";
 import { SummaryBar } from "./SummaryBar";
 import { cn } from "@/lib/utils";
 import { hex } from "@/lib/theme";
 
 interface Props {
-  view: View;
-  onView: (v: View) => void;
   hosts: Map<string, HostState>;
   offline: boolean;
 }
 
-const TABS: { key: View; label: string }[] = [
-  { key: "monitor", label: "Monitor" },
-  { key: "compact", label: "Compact" },
-  { key: "settings", label: "Settings" },
+// Screens are URL routes (App.tsx); the active tab follows the current path.
+const TABS: { to: string; label: string }[] = [
+  { to: "/monitor", label: "Monitor" },
+  { to: "/compact", label: "Compact" },
+  { to: "/sessions", label: "Sessions" },
+  { to: "/settings", label: "Settings" },
 ];
 
-export function Header({ view, onView, hosts, offline }: Props) {
+export function Header({ hosts, offline }: Props) {
   const list = [...hosts.values()];
   const statusColor = offline ? "#EF9F27" : "#639922";
 
@@ -35,23 +35,22 @@ export function Header({ view, onView, hosts, offline }: Props) {
         </div>
 
         <nav className="flex items-center gap-1">
-          {TABS.map((t) => {
-            const active = view === t.key;
-            return (
-              <button
-                key={t.key}
-                onClick={() => onView(t.key)}
-                className={cn(
+          {TABS.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              className={({ isActive }) =>
+                cn(
                   "border-b-2 px-2 pb-1 pt-1 font-sans text-[13px] transition-colors",
-                  active
+                  isActive
                     ? "border-accent text-ink"
                     : "border-transparent text-muted hover:text-ink-2",
-                )}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+                )
+              }
+            >
+              {t.label}
+            </NavLink>
+          ))}
         </nav>
 
         <div className="ml-auto flex items-center gap-4">

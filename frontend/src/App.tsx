@@ -1,21 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Header } from "@/components/Header";
 import { MonitorView } from "@/components/monitor/MonitorView";
 import { CompactView } from "@/components/compact/CompactView";
 import { SettingsView } from "@/components/settings/SettingsView";
+import { SessionsView } from "@/components/sessions/SessionsView";
+import { NotFound } from "@/components/NotFound";
 import { useSse } from "@/hooks/useSse";
 import { useLocalHosts } from "@/hooks/useLocalHosts";
 import { loadCompactLabel, saveCompactLabel } from "@/lib/prefs";
 
-export type View = "monitor" | "compact" | "settings";
+/** Kiosk URL for the wall display: Compact, fullscreen, no header. Must keep working. */
+export const KIOSK_PATH = "/compact/full";
 
 export default function App() {
-  // /compact/full → open Compact and render it fullscreen-style right away.
-  const initialFull =
-    typeof window !== "undefined" &&
-    window.location.pathname.replace(/\/+$/, "") === "/compact/full";
-  const [view, setView] = useState<View>(initialFull ? "compact" : "monitor");
-  const [forceFull, setForceFull] = useState(initialFull);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const kiosk = location.pathname.replace(/\/+$/, "") === KIOSK_PATH;
   const [compactLabel, setCompactLabel] = useState(loadCompactLabel);
   const { hosts, usage, connected } = useSse();
   // Квота — свойство аккаунта: рисуем её только на карточке локального хоста.
@@ -40,38 +41,49 @@ export default function App() {
     document.documentElement.toggleAttribute("data-offline", offline);
   }, [offline]);
 
-  const onView = (v: View) => {
-    setForceFull(false);
-    setView(v);
-  };
-  const exitFull = () => {
-    setForceFull(false);
-    if (window.location.pathname !== "/") history.replaceState(null, "", "/");
-  };
+  // Leaving the kiosk view (Esc) lands on the regular Compact screen.
+  const exitFull = useCallback(() => navigate("/compact", { replace: true }), [navigate]);
 
-  // In forced-fullscreen (/compact/full) don't render the header at all — a clean board.
+  // In the kiosk view don't render the header at all — a clean board.
   // Exception: when offline, show it so its "disconnected" banner is visible.
-  const showHeader = !forceFull || offline;
+  const showHeader = !kiosk || offline;
 
   return (
     <div className="min-h-screen bg-page text-ink">
-      {showHeader && <Header view={view} onView={onView} hosts={hosts} offline={offline} />}
+      {showHeader && <Header hosts={hosts} offline={offline} />}
       <main>
-        {view === "monitor" && (
-          <MonitorView hosts={hosts} usage={usage} localHosts={localHosts} />
-        )}
-        {view === "compact" && (
-          <CompactView
-            hosts={hosts}
-            usage={usage}
-            label={compactLabel}
-            forceFull={forceFull}
-            onExitFull={exitFull}
+        <Routes>
+          <Route path="/" element={<Navigate to="/monitor" replace />} />
+          <Route path="/agents" element={<Navigate to="/monitor" replace />} />
+          <Route
+            path="/monitor"
+            element={<MonitorView hosts={hosts} usage={usage} localHosts={localHosts} />}
           />
-        )}
-        {view === "settings" && (
-          <SettingsView compactLabel={compactLabel} onCompactLabel={setCompactLabel} />
-        )}
+          <Route
+            path="/compact"
+            element={<CompactView hosts={hosts} usage={usage} label={compactLabel} />}
+          />
+          <Route
+            path={KIOSK_PATH}
+            element={
+              <CompactView
+                hosts={hosts}
+                usage={usage}
+                label={compactLabel}
+                forceFull
+                onExitFull={exitFull}
+              />
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <SettingsView compactLabel={compactLabel} onCompactLabel={setCompactLabel} />
+            }
+          />
+          <Route path="/sessions" element={<SessionsView />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </main>
     </div>
   );
