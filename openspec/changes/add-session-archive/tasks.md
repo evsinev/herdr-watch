@@ -32,13 +32,13 @@
 
 ## 5. Sessions screen
 
-- [ ] 5.1 Table with all columns from the spec, state badge, live status on active rows
-- [ ] 5.2 State filter (all/active/archived), text filter, machine and agent filters, all synced to the URL
-- [ ] 5.3 Sorting on sortable columns, synced to the URL, default `lastActivity:desc`
-- [ ] 5.4 Column preferences dialog: visibility, order, reset; stored in `localStorage` (`herdr-watch.sessions.prefs.v1`) with merge for new columns
-- [ ] 5.5 Row actions: archive (with pane preview), restore with a target-host picker, copy resume command, delete; disabled states with tooltips; "session store" field in the Settings host form
-- [ ] 5.6 Polling or SSE refresh so `Restoring` rows update without reload
+- [x] 5.1 Table with all columns from the spec, state badge, live status on active rows
+- [x] 5.2 State filter (all/active/archived), text filter, machine and agent filters, all synced to the URL
+- [x] 5.3 Sorting on sortable columns, synced to the URL, default `lastActivity:desc`
+- [x] 5.4 Column preferences dialog: visibility, order, reset; stored in `localStorage` (`herdr-watch.sessions.prefs.v1`) with merge for new columns
+- [x] 5.5 Row actions: archive (with pane preview), restore with a target-host picker, copy resume command, delete; disabled states with tooltips; "session store" field in the Settings host form
+- [x] 5.6 Polling or SSE refresh so `Restoring` rows update without reload — опрос: 5 с, 1 с пока есть RESTORING/ARCHIVING
 
 ## 6. Docs
 
-- [ ] 6.1 README: archive/restore, transcript backup, `cleanupPeriodDays` note, per-backend support matrix
+- [x] 6.1 README: archive/restore, transcript backup, `cleanupPeriodDays` note, per-backend support matrix

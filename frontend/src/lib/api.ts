@@ -1,4 +1,4 @@
-import type { ApiErrors, ClaudeUsage, HostRequest, ServerView } from "./types";
+import type { ApiErrors, ClaudeUsage, HostRequest, ServerView, SessionView } from "./types";
 
 const BASE = "/api/servers";
 
@@ -66,4 +66,61 @@ export async function deleteServer(id: string): Promise<void> {
     const body = (await readBody(res)) as ApiErrors | null;
     throw new ApiError(body?.errors ?? { _: `Request failed (HTTP ${res.status})` });
   }
+}
+
+// --- /api/sessions ---
+
+const SESSIONS = "/api/sessions";
+
+export async function getSessions(): Promise<SessionView[]> {
+  return ensureOk<SessionView[]>(await fetch(SESSIONS));
+}
+
+/** Архив: проверки, флаги, копия транскрипта, закрытие терминала. */
+export async function archiveSession(
+  id: string,
+  opts: { force?: boolean; backup?: boolean } = {},
+): Promise<SessionView> {
+  const q = new URLSearchParams();
+  if (opts.force) q.set("force", "true");
+  if (opts.backup !== undefined) q.set("backup", String(opts.backup));
+  const qs = q.toString();
+  return ensureOk<SessionView>(
+    await fetch(`${SESSIONS}/${encodeURIComponent(id)}/archive${qs ? `?${qs}` : ""}`, { method: "POST" }),
+  );
+}
+
+/** Восстановление на хост того же хранилища; ответ — запись в RESTORING. */
+export async function restoreSession(id: string, host: string | null): Promise<SessionView> {
+  return ensureOk<SessionView>(
+    await fetch(`${SESSIONS}/${encodeURIComponent(id)}/restore`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host }),
+    }),
+  );
+}
+
+export async function previewSession(id: string, lines = 15): Promise<string> {
+  const r = await ensureOk<{ text: string }>(
+    await fetch(`${SESSIONS}/${encodeURIComponent(id)}/preview?lines=${lines}`),
+  );
+  return r.text;
+}
+
+export async function deleteSession(id: string): Promise<void> {
+  const res = await fetch(`${SESSIONS}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!res.ok) {
+    const body = (await readBody(res)) as ApiErrors | null;
+    throw new ApiError(body?.errors ?? { _: `Request failed (HTTP ${res.status})` });
+  }
+}
+
+/** Первое сообщение ошибки API — для строки состояния/диалога. */
+export function errorText(err: unknown): string {
+  if (err instanceof ApiError) {
+    const first = Object.values(err.errors)[0];
+    return first ?? "Request failed";
+  }
+  return err instanceof Error ? err.message : String(err);
 }

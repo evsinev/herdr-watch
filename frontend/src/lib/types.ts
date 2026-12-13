@@ -143,3 +143,53 @@ export interface HostRequest {
 export interface ApiErrors {
   errors: Record<string, string>;
 }
+
+// --- Sessions (openspec change add-session-archive) ---
+
+export type SessionState = "ACTIVE" | "ARCHIVING" | "ARCHIVED" | "RESTORING" | "FAILED";
+
+/** Где разговор был открыт последним (хранится в записи). */
+export interface Placement {
+  hostId: string;
+  backend: "HERDR_TUI" | "HERDR_CORE" | "REX" | string;
+  paneId: string | null;
+  workspaceId: string | null;
+  tabId: string | null;
+  status: string | null;
+  confirmed: boolean;
+  title: string | null;
+}
+
+/** Живое размещение + свежесть состояния его хоста (D12). */
+export interface LivePlacement extends Placement {
+  health: Health | null;
+  observedAt: number | null;
+  fresh: boolean;
+}
+
+export interface SessionView {
+  id: string;
+  sessionStore: string;
+  agentKind: string;
+  sessionRefKind: "id" | "path" | string;
+  agentSessionId: string;
+  refConfidence: "confirmed" | "candidate" | string;
+  cwd: string | null;
+  workspaceLabel: string | null;
+  branch: string | null;
+  worktree: boolean;
+  launchArgs: string[] | null; // null — ещё не сняты
+  state: SessionState;
+  lastStatus: string | null;
+  firstSeenAt: number;
+  lastActivityAt: number;
+  archivedAt: number | null;
+  restoredAt: number | null;
+  transcriptBackup: boolean;
+  lastError: string | null;
+  note: string | null;
+  lastPlacement: Placement | null;
+  placements: LivePlacement[];
+  liveStatus: string | null;
+  resumeCommandLine: string | null;
+}

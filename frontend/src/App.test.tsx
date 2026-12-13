@@ -9,7 +9,11 @@ vi.mock("@/hooks/useSse", () => ({
   useSse: () => ({ hosts: new Map(), usage: null, connected: true }),
 }));
 vi.mock("@/hooks/useLocalHosts", () => ({ useLocalHosts: () => new Set<string>() }));
-vi.mock("@/lib/api", () => ({ getServers: () => Promise.resolve([]) }));
+vi.mock("@/lib/api", () => ({
+  getServers: () => Promise.resolve([]),
+  getSessions: () => Promise.resolve([]),
+  errorText: (e: unknown) => String(e),
+}));
 
 function Where() {
   const { pathname } = useLocation();
