@@ -47,7 +47,7 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   `rexStatusEmoji` (off by default) — the app's **only write anywhere**: `RexWindowLabels`
   prefixes Rex window labels with the agent status emoji (`session.set_window_label`) and
   restores them when the source stops.
-- **Session records** (`sessions/`, change `add-session-archive`): sources attach a
+- **Session records** (`sessions/`; specs `openspec/specs/{session-archive,sessions-screen,ui-routing}`): sources attach a
   `SessionRef` to `AgentInfo` (herdr `agent_session` → `confirmed`; Rex
   `program_resume_records` → `candidate`, `--fork-session` ignored). `SessionRecorder` observes
   `FrameApplied` and keeps **one record per conversation per session store**
@@ -198,8 +198,9 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
 
 ## Цикл работы (codex)
 
-Спецификация главнее плана, план главнее удобства. Текущее изменение —
-`openspec/changes/add-session-archive/` (спеки, `design.md`, `tasks.md`, журнал `journal.md`).
+Спецификация главнее плана, план главнее удобства. Изменение — каталог в `openspec/changes/`
+(спеки, `design.md`, `tasks.md`, журнал `journal.md`); скрипты берут его из `CHANGE=<имя>` или
+единственное активное. Пример полного цикла с журналом — `openspec/changes/archive/2026-12-13-add-session-archive/`.
 
 1. Реализовать раздел `tasks.md`, прогнать тесты — зелёные.
 2. Ревью: `scripts/review-step.sh <N> "<что делалось, где, что проверено>"` → `review/round-N.md`.
@@ -208,7 +209,7 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
    записать раунд в «Журнал раундов».
 4. Отметить `[x]` в `tasks.md`, коммит, остановиться и сказать, что проверить руками.
 
-Рецензия плана — `scripts/review-doc.sh <N> openspec/changes/add-session-archive/design.md` →
+Рецензия плана — `scripts/review-doc.sh <N> openspec/changes/<имя>/design.md` →
 `plan/design-round-N-review.md`; совет — `scripts/ask.sh <имя> "<вопрос>"` → `review/ask-<имя>.md`.
 Не больше 10 раундов на документ или шаг. Рецензент — codex; `REVIEWER=grok` — только при лимите codex.
 

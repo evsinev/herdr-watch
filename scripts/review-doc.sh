@@ -9,9 +9,17 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 # ===== ПРАВИТЬ ПОД ПРОЕКТ =====
-SPEC="openspec/changes/add-session-archive/proposal.md и openspec/changes/add-session-archive/specs/*/spec.md"
+# Текущее изменение OpenSpec: $CHANGE или единственное активное в openspec/changes (без archive).
+CHANGE=${CHANGE:-$(ls openspec/changes 2>/dev/null | grep -v '^archive$' | head -1)}
+CH=openspec/changes/$CHANGE
+if [ -n "$CHANGE" ] && [ -d "$CH" ]; then
+  SPEC="$CH/proposal.md и $CH/specs/*/spec.md (главные спеки — openspec/specs)"
+  CONTEXT="Правила проекта: CLAUDE.md. План изменения: $CH/design.md и $CH/tasks.md; журнал раундов, отклонённые замечания и решения до кода: $CH/journal.md. Прошлые изменения и их журналы — openspec/changes/archive."
+else
+  SPEC="openspec/specs/*/spec.md"
+  CONTEXT="Правила проекта: CLAUDE.md. Прошлые изменения и их журналы — openspec/changes/archive."
+fi
 # Контекст: правила проекта, соседние репозитории, что выяснилось на живом. Пустое — убрать.
-CONTEXT="Правила проекта: CLAUDE.md. План изменения: openspec/changes/add-session-archive/design.md (решения D1…D10) и openspec/changes/add-session-archive/tasks.md (шаги); журнал раундов, отклонённые замечания и решения до кода: openspec/changes/add-session-archive/journal.md. Живой herdr 0.8.2 (схема: herdr api schema --json) сверен автором; вывод agent list и pane process-info приведён в design.md, раздел Context."
 # Что в этом проекте легко нарушить незаметно — по одному пункту на строку, «- …».
 FOCUS="- на машине закрывается не то: устаревший pane_id/workspace_id к моменту закрытия, workspace с другими панелями закрыт целиком, закрытие при working/blocked;
 - «нет данных» читается как «можно»: хост UNREACHABLE или кадр устарел — статус агента неизвестен, а архив или «не запущен» при restore разрешены;

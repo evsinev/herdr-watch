@@ -8,7 +8,16 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 # ===== ПРАВИТЬ ПОД ПРОЕКТ =====
-CONTEXT="Правила проекта: CLAUDE.md. План изменения: openspec/changes/add-session-archive/design.md (решения D1…D10) и openspec/changes/add-session-archive/tasks.md (шаги); журнал раундов, отклонённые замечания и решения до кода: openspec/changes/add-session-archive/journal.md. Живой herdr 0.8.2 (схема: herdr api schema --json) сверен автором; вывод agent list и pane process-info приведён в design.md, раздел Context."
+# Текущее изменение OpenSpec: $CHANGE или единственное активное в openspec/changes (без archive).
+CHANGE=${CHANGE:-$(ls openspec/changes 2>/dev/null | grep -v '^archive$' | head -1)}
+CH=openspec/changes/$CHANGE
+if [ -n "$CHANGE" ] && [ -d "$CH" ]; then
+  SPEC="$CH/proposal.md и $CH/specs/*/spec.md (главные спеки — openspec/specs)"
+  CONTEXT="Правила проекта: CLAUDE.md. План изменения: $CH/design.md и $CH/tasks.md; журнал раундов, отклонённые замечания и решения до кода: $CH/journal.md. Прошлые изменения и их журналы — openspec/changes/archive."
+else
+  SPEC="openspec/specs/*/spec.md"
+  CONTEXT="Правила проекта: CLAUDE.md. Прошлые изменения и их журналы — openspec/changes/archive."
+fi
 # ===== /ПРАВИТЬ ПОД ПРОЕКТ =====
 
 exec "$ROOT/scripts/review-run.sh" "review/ask-$NAME.md" "${TMPDIR:-/tmp}/review-$(basename "$ROOT")-ask-$NAME.$$.log" "Нужно твоё мнение по вопросу в этом репозитории. $CONTEXT
