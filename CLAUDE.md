@@ -49,7 +49,8 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   restores them when the source stops.
 - **Session records** (`sessions/`; specs `openspec/specs/{session-archive,sessions-screen,ui-routing}`): sources attach a
   `SessionRef` to `AgentInfo` (herdr `agent_session` → `confirmed`; Rex
-  `program_resume_records` → `candidate`, `--fork-session` ignored). `SessionRecorder` observes
+  `program_resume_records`: reported by the program itself (no `source`, Claude Code does this) →
+  `confirmed`, built by Rex (`source: detected`) → `candidate`; `--fork-session` ignored). `SessionRecorder` observes
   `FrameApplied` and keeps **one record per conversation per session store**
   (`HostDef.effectiveSessionStore()`: `local` for local hosts, `host:<id>` for remote ones unless
   named) in `~/.config/herdr-watch/sessions.json` (`SessionRecordStore`, atomic, written only on

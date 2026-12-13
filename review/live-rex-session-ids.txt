@@ -1,0 +1,13 @@
+# Сверка session id из Rex с транскриптами Claude (только чтение), 2026-12-13
+# Для каждого блока Rex: chosen-запись program_resume_records → id из `--resume`; сравнение с самым свежим
+# транскриптом в ~/.claude/projects/<закодированный cwd записи>/.
+
+Onboarding source= None cmd-id= 25398d6e newest-transcript= 25398d6e match= True
+sbp-1 source= None cmd-id= 4645726c newest-transcript= 4645726c match= True
+sbp-1 source= None cmd-id= 51d5f16a newest-transcript= e2d56bb9 match= False
+sbp-1 source= None cmd-id= e2d56bb9 newest-transcript= e2d56bb9 match= True
+sbp-1 source= None cmd-id= 65b7e009 newest-transcript= 65b7e009 match= True
+
+# 51d5f16a и e2d56bb9 — два разговора в одной папке (175-miran-spb): «самый свежий» транскрипт один на
+# папку, у второго блока свой, более ранний id. source=None у всех — команду сообщил сам Claude (OSC 7577).
+# После правки на собранном jar: 5 Rex-сессий refConfidence=confirmed, размещения REX confirmed=true.

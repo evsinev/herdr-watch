@@ -57,6 +57,8 @@ class SessionRefsTest {
         assertEquals(ID, SessionRefs.fromResumeCommand(List.of("claude", "--resume=" + ID)).id());
         assertEquals(ID, SessionRefs.fromResumeCommand(List.of("codex", "--model", "o4", "resume", ID)).id());
         assertEquals(ID, SessionRefs.fromResumeCommand(List.of("opencode", "--session", ID)).id());
+        assertTrue(SessionRefs.fromResumeCommand(List.of("claude", "--resume", ID), true).confirmed(), "сообщила сама программа");
+        assertNull(SessionRefs.fromResumeCommand(List.of("claude", "--resume", ID, "--fork-session"), true));
     }
 
     @Test

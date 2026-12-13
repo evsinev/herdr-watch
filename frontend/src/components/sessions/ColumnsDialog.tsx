@@ -39,6 +39,7 @@ export function ColumnsDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[460px]">
+        <div className="p-6">
         <DialogHeader>
           <DialogTitle>Table columns</DialogTitle>
           <DialogDescription>Visibility and order, saved in this browser.</DialogDescription>
@@ -76,6 +77,7 @@ export function ColumnsDialog({
           </Button>
           <Button onClick={() => onApply({ ...prefs, columns: draft })}>Apply</Button>
         </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

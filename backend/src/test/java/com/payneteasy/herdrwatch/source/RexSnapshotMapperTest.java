@@ -185,7 +185,7 @@ class RexSnapshotMapperTest {
     }
 
     @Test
-    void chosenResumeRecordGivesTheAgentACandidateConversation() throws Exception {
+    void chosenResumeRecordGivesTheAgentItsConversation() throws Exception {
         // живой Rex: program_resume_records → command ["claude","--resume","25398d6e-…"]
         var rr = RexProtocol.MAPPER.readValue("""
                 {"records":[{"owner":{"pid":1,"name":"claude"},"program":"claude","cwd":"/Users/esinev/.config/rex",
@@ -194,8 +194,12 @@ class RexSnapshotMapperTest {
                 RexProtocol.ResumeRecords.class);
         assertEquals(new com.payneteasy.herdrwatch.model.Model.SessionRef("claude", "id",
                         "25398d6e-d51d-4b89-b974-df3d49634a4e",
-                        com.payneteasy.herdrwatch.model.Model.SessionRef.CANDIDATE),
-                RexSnapshotMapper.session(rr.records()));
+                        com.payneteasy.herdrwatch.model.Model.SessionRef.CONFIRMED),
+                RexSnapshotMapper.session(rr.records()));   // команду сообщил сам Claude (source нет)
+        var detected = new RexProtocol.ResumeRecord("claude", "/x", true, true, "detected",
+                List.of("claude", "--resume", "25398d6e-d51d-4b89-b974-df3d49634a4e"));
+        assertEquals(com.payneteasy.herdrwatch.model.Model.SessionRef.CANDIDATE,
+                RexSnapshotMapper.session(List.of(detected)).confidence(), "собранная Rex команда — кандидат");
 
         SessionView view = RexProtocol.MAPPER.readValue(VIEW, SessionView.class);
         ProgramStatus ps = RexProtocol.MAPPER.readValue(STATUS_WORKING, ProgramStatus.class);

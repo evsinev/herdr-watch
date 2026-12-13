@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import { archived } from "@/test/sessionFixtures";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { vi } from "vitest";
@@ -9,9 +10,11 @@ vi.mock("@/hooks/useSse", () => ({
   useSse: () => ({ hosts: new Map(), usage: null, connected: true }),
 }));
 vi.mock("@/hooks/useLocalHosts", () => ({ useLocalHosts: () => new Set<string>() }));
+const api = vi.hoisted(() => ({ sessions: [] as unknown[] }));
 vi.mock("@/lib/api", () => ({
   getServers: () => Promise.resolve([]),
-  getSessions: () => Promise.resolve([]),
+  getSessions: () => Promise.resolve(api.sessions),
+  previewSession: () => Promise.resolve(""),
   errorText: (e: unknown) => String(e),
 }));
 
@@ -68,6 +71,15 @@ describe("screen routes", () => {
   it("renders Settings on /settings", () => {
     renderAt("/settings");
     expect(settingsShown()).toBeInTheDocument();
+  });
+
+  it("opens a session's details from its own URL (reload or shared link)", async () => {
+    api.sessions = [archived("rec-1", 1, { workspaceLabel: "grafana" })];
+    renderAt("/sessions/rec-1?state=archived");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "grafana" })).toBeInTheDocument();
+    expect(path()).toBe("/sessions/rec-1");
+    api.sessions = [];
   });
 
   it("shows not-found with a link to /monitor for an unknown path", () => {

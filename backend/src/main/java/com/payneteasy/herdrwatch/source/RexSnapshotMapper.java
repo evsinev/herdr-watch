@@ -117,13 +117,14 @@ final class RexSnapshotMapper {
     }
 
     /**
-     * Разговор агента по команде перезапуска Rex — только кандидат (design D1): берём выбранную
-     * запись ({@code chosen}), разбор строгий, {@code --fork-session} и неразборчивое — null.
+     * Разговор агента по команде перезапуска Rex: выбранная запись ({@code chosen}), разбор строгий.
+     * Сообщила сама программа ({@code source} нет) — confirmed, собрал Rex ({@code detected}) —
+     * кандидат; {@code --fork-session} и неразборчивое — null.
      */
     static SessionRef session(List<ResumeRecord> resume) {
         if (resume == null) return null;
         for (ResumeRecord r : resume) {
-            if (Boolean.TRUE.equals(r.chosen())) return SessionRefs.fromResumeCommand(r.command());
+            if (Boolean.TRUE.equals(r.chosen())) return SessionRefs.fromResumeCommand(r.command(), r.source() == null);
         }
         return null;
     }
