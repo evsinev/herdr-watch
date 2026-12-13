@@ -136,7 +136,10 @@ notification when an agent needs input or finishes.
    server needs `herdr` + `jq` installed and passwordless SSH — see
    [Remote host requirements](#remote-host-requirements).
 3. Use the top menu to switch between **Monitor** (full view), **Compact** (big
-   glance screen), and **Settings**.
+   glance screen), **Sessions** (active and archived agent sessions — see
+   [Session archive](#session-archive)) and **Settings**. Every screen has its own address
+   (`/monitor`, `/compact`, `/sessions`, `/settings`; `/compact/full` is the kiosk view), so a
+   reload or a shared link opens the same screen.
 4. **Menu-bar app:** click its icon → **Settings…**, set the server address (default
    `http://localhost:8080`), and optionally turn on **Launch at Login**.
 
@@ -284,6 +287,7 @@ camelCase):
 | `socket-path` / `socketPath` | — | socket for `SOCKET`/`REX`; blank → the default for a local host |
 | `rex-grouping` / `rexGrouping` | `SESSION` | `REX` only: a group per Rex session, or `AGENT` — a group per agent (see below) |
 | `rex-status-emoji` / `rexStatusEmoji` | `false` | `REX` only: put the agent's status emoji at the start of the Rex window label (see below) |
+| `session-store` / `sessionStore` | — | which agent session store the host reaches (machine + user + `~/.claude`); blank → `local` for local hosts, `host:<id>` for remote ones. Hosts with the same store share archived sessions — see [Session archive](#session-archive) |
 
 A **local** host needs `herdr` + `jq` on the machine running the backend; there's no
 SSH, so it reads the herdr session of the user who launched herdr-watch.
@@ -331,6 +335,62 @@ most urgent one; a window without agents is left alone.
 
 ---
 
+## Session archive
+
+Every agent conversation herdr-watch sees is recorded (`~/.config/herdr-watch/sessions.json`), and
+an idle one can be **archived** — its terminal closed, freeing CPU and memory — and later
+**restored** into the same conversation, in the same directory, with the same launch flags. The
+**Sessions** screen lists active and archived sessions together, with filters, sorting and
+columns you can choose; filter, search and sort live in the URL.
+
+How it works:
+
+- **Recording.** herdr reports each agent's session id (`agent_session`); Rex's restart command
+  (`claude --resume <id>`) gives a *candidate* id. One record per conversation per **session
+  store** — a store is one user's agent storage on one machine, so herdr and Rex on the same Mac
+  share it. The agent's launch flags are taken from its process command line.
+- **Archive** (`idle` or `done` agents only): herdr-watch takes the current flags, copies the
+  Claude Code transcript (on by default), saves all of it, then closes **only that pane**, after a
+  fresh check that the same session is still there. Anything failing before the close leaves the
+  terminal untouched.
+- **Restore**: pick a host of the same session store; herdr-watch refuses if the session may
+  already be running anywhere in the store (or a host's state is unknown), puts the transcript
+  copy back if Claude deleted it, opens a workspace in the saved directory and runs
+  `claude <flags> --resume <id>` (templates for `codex` and `opencode` too), then waits up to
+  60 s for the agent to report the same session id.
+
+| runtime | recorded | archive / restore |
+|---|---|---|
+| herdr TUI (`COMMAND`, `SOCKET` hosts) | yes (confirmed id) | **yes** |
+| Rex (`REX` hosts) | yes (candidate id from the restart command) | not yet (501) |
+| herdr-core (`hc`) | not yet | not yet (501) |
+
+**Keep the transcripts.** Claude Code deletes transcripts older than `cleanupPeriodDays`
+(30 by default), and without the transcript a conversation cannot be resumed. herdr-watch keeps a
+copy under `~/.config/herdr-watch/transcripts/` when archiving (`herdr-watch.sessions.transcript-backup`,
+on by default; the archive dialog has a checkbox). Raising `cleanupPeriodDays` in Claude Code's
+settings works too.
+
+**Re-pointed hosts.** If you change a host's address, socket or ssh options in Settings, its
+session store is marked *unconfirmed*: archive and restore through it are off (and it records
+nothing) until you press **confirm** — so sessions of one machine never land in another's store.
+
+Configuration (`application.yaml`):
+
+```yaml
+herdr-watch:
+  sessions:
+    transcript-backup: true
+    restore-timeout: 60s
+    resume:                    # {args} — saved launch flags, {id} — session id
+      claude: "claude {args} --resume {id}"
+      codex: "codex {args} resume {id}"
+      opencode: "opencode {args} --session {id}"
+```
+
+Known limit: restoring into a folder Claude Code has never trusted shows its trust dialog, which
+blocks the start; the restore then ends as **Failed** after the timeout.
+
 ## API
 
 | Method | Path | Purpose |
@@ -341,6 +401,13 @@ most urgent one; a window without agents is left alone.
 | `POST` | `/api/servers` | Add a host, connect it if enabled. |
 | `PUT` | `/api/servers/{id}` | Edit a host (stop + start with new params). |
 | `DELETE` | `/api/servers/{id}` | Remove a host, disconnect it, drop its card. |
+| `GET` | `/api/sessions` | Session records; filters `state` (`all`/`active`/`archived`), `q`, `machine`, `agent`; `sort=<field>:<asc\|desc>` (default `lastActivity:desc`). |
+| `GET` | `/api/sessions/{id}` | One record, with its live placements and the copyable resume command. |
+| `PATCH` | `/api/sessions/{id}` | Edit `launchArgs` (conversation-choosing flags are stripped, control characters refused) and `note`. |
+| `DELETE` | `/api/sessions/{id}` | Delete an archived/failed record and its transcript copy (the agent's own transcript stays). |
+| `POST` | `/api/sessions/{id}/archive` | Archive (`?force=true` skips only the idle check; `?backup=false` skips the transcript copy). |
+| `POST` | `/api/sessions/{id}/restore` | Restore on `{"host": "<id>"}` of the same session store → `202`, the record turns `RESTORING`, then `ACTIVE` or `FAILED`. |
+| `GET` | `/api/sessions/{id}/preview` | Last lines of the session's pane (shown before archiving). |
 | `GET` | `/q/health` | Health check (`/q/health/live`, `/q/health/ready`); readiness includes a fleet summary. |
 
 Validation errors come back as `400` with field-level messages in the
