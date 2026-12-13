@@ -135,6 +135,10 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   in `frontend/src/lib/theme.ts` — single source; reuse them, don't duplicate hexes.
 - `herdr` here (0.7.4) **emits JSON without `--json`** — the remote frame command must
   NOT pass `--json`.
+- herdr-core (`HERDR_CORE`): never shell out to `hc` — JSON-RPC 2.0 lines on its socket (schema:
+  `rpc.discover`); after `events.subscribe` that connection carries only notifications, so requests go
+  on their own connections. `file.read` needs absolute paths (local core: our `user.home`; remote:
+  `machine.exec printenv HOME`). Claude's session id is matched by the foreground pid **and** cwd.
 - Rex: never shell out to `rex` — the protocol contract is the server's own `GET /llms.txt`
   and `rex api describe <method> --json`. Rex keeps the connection open (unlike herdr) and
   runs requests concurrently — match responses by `id`. Agent cwd comes from the terminal's
@@ -230,7 +234,9 @@ ClaudeCliVersion,PullOutcome}.java`,
 `source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,RexWindowLabels,WebSocketClient}.java` (Rex),
 `source/{HerdrControl,Shell}.java` (one-off herdr requests, the only shell-quoting helper),
 `adapters/{AgentBackend,BackendException,CloseContract,HerdrTuiBackend,RexBackend,NotImplementedBackend,AgentBackends}.java`
-(archive/restore runtimes; herdr-core is a 501 stub), `source/RexControl.java` (strict Rex listing,
+(archive/restore runtimes: herdr TUI, Rex, herdr-core), `source/{HerdrCoreClient,HerdrCoreSnapshot,HerdrCoreSource}.java` (herdr-core: JSON-RPC 2.0 on its
+socket, subscription + snapshots, Claude session from `~/.claude/sessions/<pid>.json` via `file.read`),
+`adapters/HerdrCoreBackend.java`, `source/RexControl.java` (strict Rex listing,
 close/open/screen over the host's `RexSource.rpc`),
 `sessions/{SessionRecord,SessionKey,Placement,SessionRecordStore,SessionRecorder,SessionRefs,
 LaunchArgs,LaunchArgsCapture,HostFreshness,SessionActions,ResumeCommands,TranscriptBackups,

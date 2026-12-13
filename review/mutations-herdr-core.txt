@@ -1,0 +1,12 @@
+# Мутационный прогон herdr-core после раунда 15 (2026-12-13): каждая правка — откат одной проверки,
+# прогон своего теста, ожидание exit=1 (тест краснеет), затем возврат файла.
+pid check (HerdrCoreSnapshot.claudeSession: pid файла = pid процесса)          → HerdrCoreSnapshotTest exit=1
+no read without cwd (файл не читается, если cwd процесса неизвестен)           → HerdrCoreSnapshotTest exit=1
+no argv fallback when cwd unknown (баг раунда 15)                              → HerdrCoreSnapshotTest exit=1
+no argv fallback when file missing                                             → HerdrCoreSnapshotTest exit=1
+cwd mandatory (оба каталога известны и равны)                                  → HerdrCoreSnapshotTest exit=1
+no terminal cwd fallback (только foreground.cwd)                               → HerdrCoreSnapshotTest exit=1
+unknown state (всё кроме live/finished — ошибка кадра)                         → HerdrCoreSnapshotTest exit=1
+incomplete → 503 (HerdrCoreBackend.terminals)                                  → HerdrCoreBackendTest exit=1
+Не покрыто: порядок «дефолт ядра раньше HERDR_SOCKET_PATH» — JUnit без подмены env; проверено запуском
+jar с переменной (лог: socket=~/.local/state/herdr-core/default/default.sock).

@@ -162,11 +162,12 @@ class HerdrTuiBackendTest {
     }
 
     @Test
-    void herdrCoreIsNotImplementedAndRexWithoutItsSourceIsUnavailable() {
+    void eachDataSourceGetsItsRuntimeAndRexWithoutItsSourceIsUnavailable() {
         AgentBackends b = new AgentBackends();
         HostDef rexHost = new HostDef("m1", "local", "herdr", 2, 5, true, null, true, DataSource.REX, null);
-        assertEquals(501, assertThrows(BackendException.class,
-                () -> b.byName("HERDR_CORE").closeSession(rexHost, close("t-1", false))).httpStatus());
+        HostDef coreHost = new HostDef("core", "local", "herdr", 2, 5, true, null, true, DataSource.HERDR_CORE, null);
+        assertEquals("HERDR_CORE", b.forHost(coreHost).name());
+        assertEquals("HERDR_CORE", b.byName("HERDR_CORE").name());
         assertEquals("REX", b.forHost(rexHost).name());
         assertEquals(503, assertThrows(BackendException.class,
                 () -> b.forHost(rexHost).closeSession(rexHost, close("t-1", false))).httpStatus());

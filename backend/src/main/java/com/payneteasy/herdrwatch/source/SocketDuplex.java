@@ -33,16 +33,22 @@ public interface SocketDuplex extends Closeable {
     /** Одна NDJSON-строка (без завершающего перевода строки) либо {@code null} при EOF. */
     String readLine() throws IOException;
 
-    /** Путь к сокету: per-host override → {@code HERDR_SOCKET_PATH} (только local) → дефолт herdr. */
+    /** Путь к сокету: per-host override → (herdr-core: его дефолт) → {@code HERDR_SOCKET_PATH} (только local) → дефолт herdr. */
     static String resolveSocketPath(HostDef cfg) {
         String p = cfg.socketPath();
         if (p != null && !p.isBlank()) return p.trim();
+        if (cfg.dataSource() == com.payneteasy.herdrwatch.model.DataSource.HERDR_CORE) {
+            return HERDR_CORE_SOCKET;   // HERDR_SOCKET_PATH — сокет herdr TUI, ядру не годится
+        }
         if (cfg.local()) {
             String env = System.getenv("HERDR_SOCKET_PATH");
             if (env != null && !env.isBlank()) return env.trim();
         }
         return "~/.config/herdr/herdr.sock";
     }
+
+    /** Сокет herdr-core по умолчанию — один путь и локально, и на удалённой машине. */
+    String HERDR_CORE_SOCKET = "~/.local/state/herdr-core/default/default.sock";
 
     /** Открыть подходящий транспорт для хоста (local unix-socket / remote ssh+socat). */
     static SocketDuplex open(HostDef cfg) throws IOException {

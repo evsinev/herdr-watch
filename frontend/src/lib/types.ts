@@ -96,7 +96,8 @@ export type StreamEvent =
   | { type: "claude_usage"; data: ClaudeUsage };
 
 // Settings / CRUD.
-export type DataSourceMode = "command" | "socket" | "rex"; // CLI herdr | unix-сокет herdr | API терминала Rex
+// CLI herdr | unix-сокет herdr | API терминала Rex | JSON-RPC herdr-core (движок herdr app)
+export type DataSourceMode = "command" | "socket" | "rex" | "herdr_core";
 // Только для rex: группа = сессия Rex или каждый агент со своим названием сессии.
 export type RexGrouping = "session" | "agent";
 

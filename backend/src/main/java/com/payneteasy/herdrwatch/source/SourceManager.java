@@ -76,6 +76,9 @@ public class SourceManager {
         if (host.dataSource() == DataSource.REX) {
             return new RexSource(host, registry);
         }
+        if (host.dataSource() == DataSource.HERDR_CORE) {
+            return new HerdrCoreSource(host, registry);
+        }
         if (host.dataSource() == DataSource.SOCKET) {
             return new SocketSource(host, registry);
         }
@@ -84,6 +87,7 @@ public class SourceManager {
 
     private static String label(HostDef host) {
         if (host.dataSource() == DataSource.REX) return host.local() ? "local-rex" : "ssh-rex";
+        if (host.dataSource() == DataSource.HERDR_CORE) return host.local() ? "local-herdr-core" : "ssh-herdr-core";
         boolean socket = host.dataSource() == DataSource.SOCKET;
         if (host.local()) return socket ? "local-socket" : "local";
         return socket ? "ssh-socket" : "ssh";

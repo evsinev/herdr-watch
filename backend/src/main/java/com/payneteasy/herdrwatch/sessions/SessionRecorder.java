@@ -212,7 +212,11 @@ public class SessionRecorder {
     }
 
     static String backendOf(HostDef def) {
-        return def.dataSource() == DataSource.REX ? "REX" : "HERDR_TUI";
+        return switch (def.dataSource()) {
+            case REX -> "REX";
+            case HERDR_CORE -> "HERDR_CORE";
+            default -> "HERDR_TUI";
+        };
     }
 
     private String aggregateStatus(SessionKey key) {

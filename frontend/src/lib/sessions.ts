@@ -239,8 +239,8 @@ function confirmedPlacements(s: SessionView): LivePlacement[] {
 
 const RUNTIME_LABEL: Record<string, string> = { REX: "Rex", HERDR_CORE: "herdr-core", HERDR_TUI: "herdr" };
 
-/** Рантаймы, которые умеют архивировать, восстанавливать и показывать терминал (herdr-core — пока нет). */
-export const ACTING_RUNTIMES = ["HERDR_TUI", "REX"];
+/** Рантаймы, которые умеют архивировать, восстанавливать и показывать терминал. */
+export const ACTING_RUNTIMES = ["HERDR_TUI", "REX", "HERDR_CORE"];
 
 /** null — архив доступен; иначе текст подсказки к выключенной кнопке. */
 export function archiveBlock(s: SessionView): string | null {
