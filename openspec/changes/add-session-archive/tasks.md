@@ -17,10 +17,10 @@
 
 ## 3. Backend adapters
 
-- [ ] 3.1 `AgentBackend` interface: `listAgents`, `closeSession`, `openSession`
-- [ ] 3.2 herdr TUI adapter (confirm exact commands with `herdr api schema --json`); on a dedicated test workspace only, check what `pane close` of the last pane leaves behind and that `pane run` / `pane.send_text` runs the typed line; проверить в ревью: ssh-команды адаптера и `SocketDuplex.Remote` (сейчас `socketPath` без кавычек) идут через один помощник D11
-- [ ] 3.3 herdr-core adapter (`hc ls`, `hc rm`, `hc run --bg --cwd --name`)
-- [ ] 3.4 Rex adapter — **in this change only a stub answering 501**. A later implementation goes through the existing control WebSocket (`RexSource`, `rex.control.v1`), never the `rex` CLI (CLAUDE.md)
+- [x] 3.1 `AgentBackend` interface: `listAgents`, `closeSession`, `openSession`
+- [x] 3.2 herdr TUI adapter (confirm exact commands with `herdr api schema --json`); on a dedicated test workspace only, check what `pane close` of the last pane leaves behind and that `pane run` / `pane.send_text` runs the typed line; проверить в ревью: ssh-команды адаптера и `SocketDuplex.Remote` (сейчас `socketPath` без кавычек) идут через один помощник D11
+- [ ] 3.3 herdr-core adapter (`hc ls`, `hc rm`, `hc run --bg --cwd --name`) — пока заглушка 501 (`NotImplementedBackend`), по указанию пользователя
+- [x] 3.4 Rex adapter — **in this change only a stub answering 501**. A later implementation goes through the existing control WebSocket (`RexSource`, `rex.control.v1`), never the `rex` CLI (CLAUDE.md)
 
 ## 4. Archive and restore
 

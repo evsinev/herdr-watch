@@ -57,7 +57,10 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   binding (`sessionStoreEndpoint`) and records nothing until confirmed. `LaunchArgsCapture` reads
   `pane.process_info` through `HerdrControl` (same transport as the host's source) and strips the
   conversation-choosing flags. `HostState.complete` (internal) — a frame with a missing list or a
-  failed per-agent call is "unknown", never "empty". REST: `SessionsResource` (`/api/sessions`).
+  failed per-agent call is "unknown", never "empty". REST: `SessionsResource` (`/api/sessions`). Actions on a machine go through `adapters/` (`AgentBackend`): `HerdrTuiBackend` closes
+  only the verified pane under the close contract and opens a workspace + typed resume line; live
+  check `HerdrTuiBackendLiveTest` runs only with `-Dherdr.live=true` and touches only its own
+  `hw-test-…` workspaces.
 - **Registry** — single source of truth (in-memory `ConcurrentHashMap` + Mutiny
   `BroadcastProcessor`); emits `snapshot` / `host_update` / `host_remove`. For the
   quota it keeps the latest reading **per source** and publishes the most recently
@@ -213,6 +216,8 @@ ClaudeCliVersion,PullOutcome}.java`,
 `source/{SocketSource,SocketDuplex,HerdrProtocol,HerdrSnapshotMapper}.java` (herdr socket),
 `source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,RexWindowLabels,WebSocketClient}.java` (Rex),
 `source/{HerdrControl,Shell}.java` (one-off herdr requests, the only shell-quoting helper),
+`adapters/{AgentBackend,BackendException,HerdrTuiBackend,NotImplementedBackend,AgentBackends}.java`
+(archive/restore runtimes; herdr-core and Rex are 501 stubs),
 `sessions/{SessionRecord,SessionKey,Placement,SessionRecordStore,SessionRecorder,SessionRefs,
 LaunchArgs,LaunchArgsCapture,HostFreshness}.java`,
 `Registry.java`, `FrameApplied.java`, `HostStore.java`, `HostsConfig.java`,

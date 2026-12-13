@@ -1,0 +1,8 @@
+# HerdrTuiBackendLiveTest — живой прогон на локальном herdr herdr 0.8.2, 2026-12-13 04:39
+# только свои workspace hw-test-…; после прогона hw-test workspace: нет
+-------------------------------------------------------------------------------
+Test set: com.payneteasy.herdrwatch.adapters.HerdrTuiBackendLiveTest
+-------------------------------------------------------------------------------
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.085 s -- in com.payneteasy.herdrwatch.adapters.HerdrTuiBackendLiveTest
+testcase name="opensReadsAndClosesItsOwnTestWorkspace(DataSource)[1]" classname="com.payneteasy.herdrwatch.adapters.HerdrTuiBackendLiveTest" time="0.754"
+testcase name="opensReadsAndClosesItsOwnTestWorkspace(DataSource)[2]" classname="com.payneteasy.herdrwatch.adapters.HerdrTuiBackendLiveTest" time="1.17"

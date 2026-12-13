@@ -127,12 +127,7 @@ interface RexTransport extends Closeable {
 
         /** Путь для удалённого shell: ~ раскрываем через $HOME, остальное в одинарных кавычках (пробелы). */
         static String remoteShellPath(String path) {
-            if (path.startsWith("~/")) return "\"$HOME\"" + singleQuote(path.substring(1));
-            return singleQuote(path);
-        }
-
-        private static String singleQuote(String s) {
-            return "'" + s.replace("'", "'\\''") + "'";
+            return Shell.remotePath(path);
         }
 
         @Override public InputStream in() { return in; }

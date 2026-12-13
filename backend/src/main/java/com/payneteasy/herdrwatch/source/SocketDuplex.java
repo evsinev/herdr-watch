@@ -78,6 +78,20 @@ public interface SocketDuplex extends Closeable {
         private final BufferedWriter w;
 
         Remote(HostDef cfg, String path) throws IOException {
+            proc = new ProcessBuilder(command(cfg, path)).redirectErrorStream(false).start();
+            r = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8));
+            w = new BufferedWriter(new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8));
+        }
+
+        @Override public void writeLine(String json) throws IOException { w.write(json); w.write('\n'); w.flush(); }
+        @Override public String readLine() throws IOException { return r.readLine(); }
+        @Override public void close() { proc.destroyForcibly(); }
+
+        /**
+         * ssh-команда: socat пробрасывает unix-сокет herdr той стороны в stdin/stdout. Путь — данные
+         * в удалённом shell: в кавычках, {@code ~} раскрывается через $HOME ({@link Shell#remotePath}).
+         */
+        static List<String> command(HostDef cfg, String path) {
             List<String> cmd = new ArrayList<>();
             cmd.add("ssh");
             cmd.addAll(SshSource.sshBaseOpts());
@@ -86,15 +100,8 @@ public interface SocketDuplex extends Closeable {
                 for (String tok : extra.trim().split("\\s+")) if (!tok.isBlank()) cmd.add(tok);
             }
             cmd.add(cfg.host());
-            // remote-shell раскроет ~; socat пробрасывает unix-сокет herdr на той стороне в stdin/stdout
-            cmd.add("exec socat - UNIX-CONNECT:" + path);
-            proc = new ProcessBuilder(cmd).redirectErrorStream(false).start();
-            r = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8));
-            w = new BufferedWriter(new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8));
+            cmd.add("exec socat - UNIX-CONNECT:" + Shell.remotePath(path));
+            return cmd;
         }
-
-        @Override public void writeLine(String json) throws IOException { w.write(json); w.write('\n'); w.flush(); }
-        @Override public String readLine() throws IOException { return r.readLine(); }
-        @Override public void close() { proc.destroyForcibly(); }
     }
 }

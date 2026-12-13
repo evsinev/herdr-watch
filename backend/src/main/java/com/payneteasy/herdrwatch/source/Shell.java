@@ -16,6 +16,15 @@ public final class Shell {
         return "'" + s.replace("'", "'\\''") + "'";
     }
 
+    /**
+     * Путь для удалённого shell: {@code ~/x} раскрывается через {@code $HOME}, остальное — в
+     * кавычках (пробелы, {@code ;} и прочее остаются данными).
+     */
+    public static String remotePath(String path) {
+        if (path.startsWith("~/")) return "\"$HOME\"" + quote(path.substring(1));
+        return quote(path);
+    }
+
     /** Аргументы → одна shell-строка, каждый аргумент в кавычках. */
     public static String join(List<String> argv) {
         return argv.stream().map(Shell::quote).collect(Collectors.joining(" "));

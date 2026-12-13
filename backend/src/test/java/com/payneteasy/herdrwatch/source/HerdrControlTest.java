@@ -57,4 +57,47 @@ class HerdrControlTest {
                 HerdrControl.parseForegroundArgv(result));
         assertTrue(HerdrControl.parseForegroundArgv(HerdrProtocol.MAPPER.readTree("{}")).isEmpty());
     }
+
+    @Test
+    void cliErrorEnvelopeAndExitCodeAreFailures() {
+        var err = new HerdrControl.CliOutput(1, "{\"error\":{\"code\":\"pane_not_found\",\"message\":\"pane wZ:p9 not found\"},\"id\":\"cli:request\"}\n");
+        var e = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> HerdrControl.interpretOk(err, "pane run"));
+        assertTrue(e.getMessage().contains("pane wZ:p9 not found"));
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> HerdrControl.interpretOk(new HerdrControl.CliOutput(2, ""), "pane run"));
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> HerdrControl.interpretJson(err, "pane close"));
+    }
+
+    @Test
+    void textCommandSucceedsOnExitZeroEvenIfTheScreenLooksLikeAnError() throws Exception {
+        // pane read отдаёт экран панели: строка на нём может выглядеть как конверт ошибки
+        HerdrControl.interpretOk(new HerdrControl.CliOutput(0, "$ cat x.json\n{\"error\":{\"message\":\"boom\"}}\n"), "pane read");
+        HerdrControl.interpretOk(new HerdrControl.CliOutput(0, ""), "pane run");
+    }
+
+    @Test
+    void jsonCommandSkipsLoginShellNoise() throws Exception {
+        var out = new HerdrControl.CliOutput(0, "Welcome to nuc\n{\"id\":\"cli:pane:close\",\"result\":{\"type\":\"ok\"}}\n");
+        assertEquals("ok", HerdrControl.interpretJson(out, "pane close").path("type").asText());
+    }
+
+    @Test
+    void remoteSocketPathIsQuotedForTheRemoteShell() {
+        HostDef nuc = new HostDef("nuc", "nuc-2-nuc", "herdr", 2, 5, true, null, false, DataSource.SOCKET, null);
+        List<String> cmd = SocketDuplex.Remote.command(nuc, "/tmp/a; touch /tmp/hw-pwn");
+        assertEquals("exec socat - UNIX-CONNECT:'/tmp/a; touch /tmp/hw-pwn'", cmd.get(cmd.size() - 1));
+        List<String> home = SocketDuplex.Remote.command(nuc, "~/.config/herdr/herdr.sock");
+        assertEquals("exec socat - UNIX-CONNECT:\"$HOME\"'/.config/herdr/herdr.sock'", home.get(home.size() - 1));
+    }
+
+    @Test
+    void agentListWithoutAnAgentsArrayIsAnErrorNotAnEmptyList() throws Exception {
+        for (String body : List.of("{}", "{\"agents\":null}", "{\"agents\":{}}", "{\"agents\":\"x\"}")) {
+            org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                    () -> HerdrControl.agentsOf(HerdrProtocol.MAPPER.readTree(body)), body);
+        }
+        assertEquals(0, HerdrControl.agentsOf(HerdrProtocol.MAPPER.readTree("{\"agents\":[]}")).size());
+    }
 }
