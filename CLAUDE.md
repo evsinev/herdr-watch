@@ -240,6 +240,8 @@ Status line (`statusline-rust/`): `src/{main,args,json,round,capture,store,fmt,r
 решения D1…D10 — `openspec/changes/render-statusline-directly/design.md`.
 
 Frontend: `App.tsx`, `components/Header.tsx`, `components/UsageGauge.tsx`,
+`components/sessions/{SessionsView,SessionDialogs,ColumnsDialog}.tsx`, `lib/sessions.ts` (columns,
+prefs `herdr-watch.sessions.prefs.v1`, URL filters/sort, action availability), `hooks/useSessions.ts`,
 `components/{monitor,compact,settings}/*`, `hooks/{useSse,useLocalHosts}.ts`,
 `lib/{types,theme,sort,api,prefs}.ts`, `tailwind.config.js`,
 `vite.config.ts` (proxy `/api` → :8080 for standalone Vite).

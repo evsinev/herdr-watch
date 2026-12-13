@@ -1,0 +1,14 @@
+# Раздел 5 — проверка на собранном jar (порт 8092, изолированный home + ссылка на ~/.claude), 2026-12-13
+# Только своя тестовая сессия Claude в своём workspace hw-test-ui на локальном herdr 0.8.2.
+# Браузер (Claude in Chrome) был недоступен: экран проверен тестами компонента; здесь — те же вызовы API, что делает экран.
+
+GET /sessions?state=archived&q=hw → 200 (index.html); бандл содержит "Archive and close the terminal",
+  "Keep a copy of the transcript", "Restore on ", "herdr-watch.sessions.prefs.v1".
+workspace create hw-test-ui → wC5 / wC5:p1; claude; доверие к пустой тестовой папке; маркер "UI-7Q2K".
+GET /api/sessions?q=hw-test-ui → be2c4dbf-… ACTIVE done 360f8fa3-30b3-4146-8084-b75dce153741 [] [('wC5:p1', True, True)]
+GET /preview?lines=15 → экран панели (строка статуса Claude).
+POST /archive?backup=true (как галочка по умолчанию) → HTTP 200 ARCHIVED backup=True;
+  копия 349201 байт в transcripts/; workspace get wC5 → workspace_not_found.
+POST /restore {"host":"local"} (как выбор в диалоге) → HTTP 202 → ACTIVE [('local', 'wC6:p1')].
+вопрос «какое кодовое слово?» → "text":"UI-7Q2K".
+уборка: POST /archive?backup=false → 200; DELETE → 204; копий в transcripts/: 0; hw-test workspace: нет.
