@@ -70,6 +70,7 @@ export function SettingsView({
         dataSource: s.dataSource,
         socketPath: s.socketPath,
         rexGrouping: s.rexGrouping,
+        rexStatusEmoji: s.rexStatusEmoji,
       });
     } finally {
       await refetch();

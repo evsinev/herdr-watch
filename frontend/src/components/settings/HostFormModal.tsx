@@ -31,6 +31,7 @@ interface FormState {
   dataSource: DataSourceMode;
   socketPath: string;
   rexGrouping: RexGrouping;
+  rexStatusEmoji: boolean;
 }
 
 const DEFAULTS: FormState = {
@@ -44,6 +45,7 @@ const DEFAULTS: FormState = {
   dataSource: "command",
   socketPath: "",
   rexGrouping: "session",
+  rexStatusEmoji: false,
 };
 
 export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
@@ -66,6 +68,7 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
         dataSource: editing.dataSource,
         socketPath: editing.socketPath ?? "",
         rexGrouping: editing.rexGrouping ?? "session",
+        rexStatusEmoji: editing.rexStatusEmoji ?? false,
       });
     } else {
       setForm(DEFAULTS);
@@ -116,6 +119,7 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
       socketPath:
         form.dataSource !== "command" ? form.socketPath.trim() || null : null,
       rexGrouping: form.rexGrouping,
+      rexStatusEmoji: form.dataSource === "rex" && form.rexStatusEmoji,
     };
     try {
       if (editing) await updateServer(editing.id, req);
@@ -206,6 +210,20 @@ export function HostFormModal({ open, onOpenChange, editing, onSaved }: Props) {
                   <option value="agent">agent session — one group per agent, named after its session</option>
                 </select>
               </Field>
+            )}
+
+            {form.dataSource === "rex" && (
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <Switch
+                  checked={form.rexStatusEmoji}
+                  onCheckedChange={(v) => set({ rexStatusEmoji: v })}
+                />
+                <span className="font-sans text-[12.5px] leading-snug text-ink-2">
+                  status emoji — prefix Rex window labels with the agent's status
+                  (🔴 blocked · 🟠 working · 🔵 done · 🟢 idle), so it shows in Rex's sidebar.
+                  Writes to Rex; labels are restored when this host stops.
+                </span>
+              </label>
             )}
 
             {form.dataSource === "command" ? (

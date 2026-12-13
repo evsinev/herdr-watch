@@ -301,6 +301,8 @@ components:
           type: string
         rexGrouping:
           type: string
+        rexStatusEmoji:
+          type: boolean
     ServerView:
       type: object
       properties:
@@ -328,6 +330,8 @@ components:
           type: string
         rexGrouping:
           type: string
+        rexStatusEmoji:
+          type: boolean
         health:
           type: string
         lastUpdate:

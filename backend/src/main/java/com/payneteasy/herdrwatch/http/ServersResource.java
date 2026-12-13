@@ -56,7 +56,8 @@ public class ServersResource {
             Boolean local,
             String dataSource,   // "command" | "socket" | "rex" (лениво парсится, дефолт command)
             String socketPath,
-            String rexGrouping   // "session" | "agent" (только для rex, дефолт session)
+            String rexGrouping,  // "session" | "agent" (только для rex, дефолт session)
+            Boolean rexStatusEmoji // только для rex: эмодзи статуса в метках окон (дефолт false)
     ) {}
 
     /** Выходной DTO для Settings: конфиг + живой health. */
@@ -72,6 +73,7 @@ public class ServersResource {
             String dataSource,   // "command" | "socket" | "rex"
             String socketPath,
             String rexGrouping,  // "session" | "agent"
+            boolean rexStatusEmoji,
             String health,
             Long lastUpdate
     ) {}
@@ -145,6 +147,7 @@ public class ServersResource {
                 d.pollInterval(), d.reconnectDelay(), d.enabled(), d.sshExtraOpts(), d.local(),
                 d.dataSource().name().toLowerCase(), d.socketPath(),
                 d.rexGrouping().name().toLowerCase(),
+                d.rexStatusEmoji(),
                 health, lastUpdate
         );
     }
@@ -160,7 +163,8 @@ public class ServersResource {
         String socketPath = blank(r.socketPath()) ? null : r.socketPath().trim();
         return new HostDef(id, host, herdrPath,
                 r.pollInterval(), r.reconnectDelay(), enabled, sshExtra, local,
-                dataSource, socketPath, RexGrouping.parse(r.rexGrouping()));
+                dataSource, socketPath, RexGrouping.parse(r.rexGrouping()),
+                Boolean.TRUE.equals(r.rexStatusEmoji()));
     }
 
     /** Валидация в «голосе интерфейса» — тексты совпадают с формой из макета. */

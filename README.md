@@ -283,6 +283,7 @@ camelCase):
 | `data-source` / `dataSource` | `COMMAND` | `COMMAND` — herdr CLI; `SOCKET` — herdr's unix socket; `REX` — the Rex terminal's server API (see below) |
 | `socket-path` / `socketPath` | — | socket for `SOCKET`/`REX`; blank → the default for a local host |
 | `rex-grouping` / `rexGrouping` | `SESSION` | `REX` only: a group per Rex session, or `AGENT` — a group per agent (see below) |
+| `rex-status-emoji` / `rexStatusEmoji` | `false` | `REX` only: put the agent's status emoji at the start of the Rex window label (see below) |
 
 A **local** host needs `herdr` + `jq` on the machine running the backend; there's no
 SSH, so it reads the herdr session of the user who launched herdr-watch.
@@ -308,6 +309,20 @@ reported a status → an agent (`error` is shown as `blocked`).
 - **agent session** — every agent gets its own group named after its own session (the title the
   agent sets, e.g. Claude Code's conversation name), and its row shows what it's doing right now
   (the status message). No need to split agents into separate Rex sessions to tell them apart.
+
+**status emoji** (off by default; the only thing herdr-watch ever writes to Rex). Rex's own
+sidebar shows each window with the program's icon but not its state. With this on, herdr-watch
+puts the status of the window's agents in front of the window label, in the dashboard's colours:
+🔴 blocked (and `error`) · 🟠 working · 🔵 done · 🟢 idle. A window with several agents takes the
+most urgent one; a window without agents is left alone.
+- Rex's sidebar shows a window's **own** label, or, while the label is the default
+  (`Window 89abcdef`), the terminal title. herdr-watch keeps that: a custom label becomes
+  `🟠 <label>`, a default one becomes `🟠 <agent's title>` and follows the title as it changes.
+- Rename a window in Rex as usual: the new label (without the emoji) becomes the base.
+- When the agent exits, or the host is disabled, edited or herdr-watch shuts down, the labels go
+  back to what they were (a default label is reset, so Rex shows the title again). After a crash
+  the emoji stay until herdr-watch runs again; then a window without an agent loses its emoji
+  (its label keeps the text it had).
 
 - **Local socket:** blank uses `~/Library/Application Support/rex/server.sock` on macOS,
   `$XDG_RUNTIME_DIR/rex/server.sock` on Linux. If Rex isn't running, the host is **degraded**.

@@ -102,6 +102,7 @@ export interface ServerView {
   dataSource: DataSourceMode;
   socketPath: string | null;
   rexGrouping: RexGrouping;
+  rexStatusEmoji: boolean; // rex: эмодзи статуса агента в начале метки окна Rex
   health: Health;
   lastUpdate: number | null;
 }
@@ -118,6 +119,7 @@ export interface HostRequest {
   dataSource?: DataSourceMode;
   socketPath?: string | null;
   rexGrouping?: RexGrouping;
+  rexStatusEmoji?: boolean;
 }
 
 export interface ApiErrors {

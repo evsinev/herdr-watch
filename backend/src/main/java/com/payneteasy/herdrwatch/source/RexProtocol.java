@@ -29,6 +29,7 @@ import java.util.Map;
         RexProtocol.AttachAllArgs.class,
         RexProtocol.SessionArg.class,
         RexProtocol.BlockCall.class,
+        RexProtocol.WindowLabelArgs.class,
         RexProtocol.SessionList.class,
         RexProtocol.SessionRef.class,
         RexProtocol.SessionView.class,
@@ -73,6 +74,11 @@ final class RexProtocol {
     record AttachAllArgs(@JsonProperty("event_scope") String eventScope) {}
 
     record SessionArg(@JsonProperty("session_id") String sessionId) {}
+
+    /** {@code session.set_window_label}: пустая метка — вернуть метку по умолчанию. */
+    record WindowLabelArgs(@JsonProperty("session_id") String sessionId,
+                           @JsonProperty("window_id") String windowId,
+                           String label) {}
 
     /** Вызов метода блока: аргументы самого метода — под {@code args}. */
     record BlockCall(@JsonProperty("session_id") String sessionId,

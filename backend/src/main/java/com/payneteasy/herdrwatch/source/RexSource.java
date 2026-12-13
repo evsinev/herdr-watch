@@ -16,9 +16,11 @@ import com.payneteasy.herdrwatch.source.RexProtocol.SessionRef;
 import com.payneteasy.herdrwatch.source.RexProtocol.SessionView;
 import com.payneteasy.herdrwatch.source.RexProtocol.StatusRecord;
 import com.payneteasy.herdrwatch.source.RexProtocol.TitleResult;
+import com.payneteasy.herdrwatch.source.RexProtocol.WindowLabelArgs;
 import com.payneteasy.herdrwatch.source.RexProtocol.WindowView;
 import com.payneteasy.herdrwatch.source.RexSnapshotMapper.BlockData;
 import com.payneteasy.herdrwatch.source.RexSnapshotMapper.SessionData;
+import com.payneteasy.herdrwatch.source.RexWindowLabels.Change;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
@@ -61,6 +63,10 @@ import java.util.concurrent.atomic.AtomicLong;
  * раскладка, сессии) лишь планирует пересъёмку с троттлом {@value #DEBOUNCE_MS} мс; плюс страховочный
  * снимок каждые {@code pollInterval} с. Снимок = {@code session.list} → {@code session.view} по сессиям
  * → {@code program_status} по терминалам → {@code title}/{@code process} у тех, где статус есть.
+ *
+ * <p>Единственная запись в Rex — по желанию ({@code rexStatusEmoji}): эмодзи статуса агента в начале
+ * метки окна ({@link RexWindowLabels}), чтобы статус был виден в сайдбаре самого Rex. При остановке
+ * источника метки возвращаются без эмодзи.
  */
 public class RexSource implements Source {
 
@@ -68,6 +74,8 @@ public class RexSource implements Source {
 
     private static final long DEBOUNCE_MS = 200;
     private static final long CALL_TIMEOUT_S = 10;
+    /** Метки окон — не повод держать снимок или остановку: ждём недолго и пачкой. */
+    private static final long LABEL_TIMEOUT_S = 3;
     private static final int MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 
     /** События сессии, меняющие то, что мы показываем. */
@@ -95,13 +103,22 @@ public class RexSource implements Source {
     private ScheduledFuture<?> trigger;                   // под synchronized(this)
     private volatile Health reported;
 
+    /** null — эмодзи в метках окон выключены. Доступ — под {@link #labelLock}. */
+    private final RexWindowLabels labels;
+    private final Object labelLock = new Object();
+    private boolean labelsStopped;                        // под labelLock
+    private volatile String lastLabelError;
+
     public RexSource(HostDef cfg, Registry registry) {
         this.cfg = cfg;
         this.registry = registry;
+        this.labels = cfg.rexStatusEmoji() ? new RexWindowLabels() : null;
     }
 
     @Override
     public void stop() {
+        // до running=false: ответы на запросы восстановления читает рабочий поток
+        restoreLabels();
         running = false;
         Thread t = worker;
         if (t != null) t.interrupt();
@@ -297,13 +314,16 @@ public class RexSource implements Source {
             processCalls.put(blockId, blockCall(sid, blockId, "process"));
         }
         Map<String, Map<String, BlockData>> blocksBySession = new HashMap<>();
+        Map<String, String> titles = new HashMap<>();
         for (var e : records.entrySet()) {
             String blockId = e.getKey();
             TitleResult t = await(titleCalls.get(blockId), TitleResult.class);
             ProcessResult p = await(processCalls.get(blockId), ProcessResult.class);
             String cwd = (p != null && p.foreground() != null) ? p.foreground().cwd() : null;
+            String title = t != null ? t.title() : null;
+            if (title != null) titles.put(blockId, title);
             blocksBySession.computeIfAbsent(sessionOf.get(blockId), k -> new HashMap<>())
-                    .put(blockId, new BlockData(e.getValue(), t != null ? t.title() : null, cwd));
+                    .put(blockId, new BlockData(e.getValue(), title, cwd));
         }
 
         List<SessionData> sessions = new ArrayList<>();
@@ -315,6 +335,77 @@ public class RexSource implements Source {
         announce(Health.CONNECTED, "[" + cfg.id() + "] connected to Rex at " + target()
                 + " — " + r.workspaces().size() + " session(s), " + r.agents().size() + " agent(s)");
         registry.applyFrame(cfg.id(), Instant.now().getEpochSecond(), r.workspaces(), r.agents(), true);
+        if (labels != null) syncLabels(views, records, titles);
+    }
+
+    // --- эмодзи статуса в метках окон ---
+
+    private void syncLabels(List<SessionView> views, Map<String, List<StatusRecord>> records,
+                            Map<String, String> titles) {
+        List<RexWindowLabels.Window> windows = new ArrayList<>();
+        for (SessionView v : views) {
+            for (WindowView w : v.windows() != null ? v.windows() : List.<WindowView>of()) {
+                if (w.windowId() == null) continue;
+                List<RexWindowLabels.Agent> agents = new ArrayList<>();
+                for (var b : RexSnapshotMapper.blocksOf(w)) {
+                    StatusRecord rec = RexSnapshotMapper.primary(records.get(b.blockId()));
+                    if (rec == null) continue;
+                    agents.add(new RexWindowLabels.Agent(
+                            RexSnapshotMapper.status(rec.state()),
+                            RexSnapshotMapper.stripTitle(titles.get(b.blockId())),
+                            b.blockId().equals(w.focusedBlockId())));
+                }
+                windows.add(new RexWindowLabels.Window(v.sessionId(), w.windowId(), w.label(), agents));
+            }
+        }
+        synchronized (labelLock) {
+            if (labelsStopped) return;
+            writeLabels(labels.plan(windows));
+        }
+    }
+
+    /** Остановка: вернуть нашим окнам метки без эмодзи и больше не писать. */
+    private void restoreLabels() {
+        if (labels == null) return;
+        synchronized (labelLock) {
+            if (labelsStopped) return;
+            labelsStopped = true;
+            List<Change> changes = labels.restore();
+            if (changes.isEmpty() || ws == null) return;
+            writeLabels(changes);
+            log.info("[{}] restored {} Rex window label(s)", cfg.id(), changes.size());
+        }
+    }
+
+    /** Запросы уходят пачкой; ждём их вместе не дольше {@value #LABEL_TIMEOUT_S} с. Под labelLock. */
+    private void writeLabels(List<Change> changes) {
+        if (changes.isEmpty()) return;
+        Map<Change, CompletableFuture<JsonNode>> calls = new LinkedHashMap<>();
+        for (Change c : changes) {
+            calls.put(c, send("session.set_window_label",
+                    new WindowLabelArgs(c.sessionId(), c.windowId(), c.label())));
+        }
+        try {
+            CompletableFuture.allOf(calls.values().toArray(CompletableFuture[]::new))
+                    .get(LABEL_TIMEOUT_S, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException ignored) {
+            // разберём по одному ниже
+        }
+        for (var e : calls.entrySet()) {
+            CompletableFuture<JsonNode> f = e.getValue();
+            if (f.isDone() && !f.isCompletedExceptionally()) {
+                labels.written(e.getKey());
+                lastLabelError = null;
+            } else {
+                String err = f.isDone() ? f.exceptionNow().toString() : "timeout";
+                if (!err.equals(lastLabelError)) {
+                    log.warn("[{}] cannot set Rex window label ({}): {}", cfg.id(), e.getKey().windowId(), err);
+                    lastLabelError = err;
+                }
+            }
+        }
     }
 
     // --- запросы ---

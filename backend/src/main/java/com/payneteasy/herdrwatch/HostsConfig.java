@@ -59,5 +59,12 @@ public interface HostsConfig {
         /** Только для REX: группы по сессиям Rex (SESSION) или по агентам (AGENT). */
         @WithDefault("SESSION")
         RexGrouping rexGrouping();
+
+        /**
+         * Только для REX: ставить эмодзи статуса агента в начало метки окна Rex, чтобы статус был
+         * виден в сайдбаре Rex. Единственная запись в Rex — по умолчанию выключено.
+         */
+        @WithDefault("false")
+        boolean rexStatusEmoji();
     }
 }

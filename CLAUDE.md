@@ -44,6 +44,9 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   agents). `RexSnapshotMapper`: session→workspace, window→tab, block→pane, block with an
   OSC 7501 record→agent; ids shortened to `s-/w-/t-<uuid tail>`. `rexGrouping=AGENT` instead
   makes one workspace per agent (label = its terminal title, row title = status `msg`).
+  `rexStatusEmoji` (off by default) — the app's **only write anywhere**: `RexWindowLabels`
+  prefixes Rex window labels with the agent status emoji (`session.set_window_label`) and
+  restores them when the source stops.
 - **Registry** — single source of truth (in-memory `ConcurrentHashMap` + Mutiny
   `BroadcastProcessor`); emits `snapshot` / `host_update` / `host_remove`. For the
   quota it keeps the latest reading **per source** and publishes the most recently
@@ -109,6 +112,11 @@ Claude Code credential (read-only) ─► ClaudeUsagePullReader ─► api.anthr
   runs requests concurrently — match responses by `id`. Agent cwd comes from the terminal's
   `process` (foreground cwd), not `pwd`: only shells report OSC 7. A remote Rex host has no
   default socket path (depends on its server mode) — `socketPath` is required.
+- Rex sidebar shows a window's **own** label, but for a **default** label (`Window 89abcdef`)
+  it shows the terminal title instead (verified, Rex 1.0.1). So status emoji on a default-label
+  window must be `<emoji> <agent title>` and restore to `""` — prefixing `Window 89abcdef`
+  would replace the title in the sidebar. Restore runs in `stop()` **before** `running=false`:
+  the worker thread reads the responses.
 - Claude quota **only advances while a Claude Code session is running**. With no session
   open the newest reading just ages — model that as `STALE` with a visible `capturedAt`,
   never as 0 %.
@@ -167,7 +175,7 @@ ClaudeCredential,KeychainCredentialSource,FileCredentialSource,ChainedCredential
 ClaudeCliVersion,PullOutcome}.java`,
 `source/{Source,AbstractHerdrSource,SshSource,LocalSource,SourceManager}.java`,
 `source/{SocketSource,SocketDuplex,HerdrProtocol,HerdrSnapshotMapper}.java` (herdr socket),
-`source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,WebSocketClient}.java` (Rex),
+`source/{RexSource,RexTransport,RexProtocol,RexSnapshotMapper,RexWindowLabels,WebSocketClient}.java` (Rex),
 `Registry.java`, `FrameApplied.java`, `HostStore.java`, `HostsConfig.java`,
 `http/{StreamResource,ServersResource,ClaudeUsageResource,SnapshotResource}.java`,
 `model/{Model,HostDef}.java`,
