@@ -228,15 +228,7 @@ public final class HerdrControl {
             cmd.add(line);
             return cmd;
         }
-        cmd.add("ssh");
-        cmd.addAll(SshSource.sshBaseOpts());
-        String extra = host.sshExtraOpts();
-        if (extra != null && !extra.isBlank()) {
-            for (String tok : extra.trim().split("\\s+")) if (!tok.isBlank()) cmd.add(tok);
-        }
-        cmd.add(host.host());
-        cmd.add(line);
-        return cmd;
+        return SshSource.sshCommand(host, line);
     }
 
     private static JsonNode envelope(JsonNode n, String what) throws IOException {

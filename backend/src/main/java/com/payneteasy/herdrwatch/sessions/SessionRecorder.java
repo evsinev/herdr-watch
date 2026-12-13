@@ -85,6 +85,7 @@ public class SessionRecorder {
         }
         String store = def.effectiveSessionStore();
         String backend = backendOf(def);
+        long frameTs = state.lastUpdate() != null ? state.lastUpdate() : now;
         Map<String, WorkspaceInfo> workspaces = new HashMap<>();
         for (WorkspaceInfo w : state.workspaces()) workspaces.put(w.id(), w);
 
@@ -147,8 +148,12 @@ public class SessionRecorder {
                     if (wt != null) b.branch(wt.branch()).worktree(wt.linked());
                 }
                 if (intoWorking) b.lastActivityAt(now);
-                // заархивированный разговор снова открыт (вручную) — он активен
-                if (old.state() == State.ARCHIVED || old.state() == State.FAILED) b.state(State.ACTIVE);
+                // заархивированный разговор снова открыт (вручную) — он активен; но кадр, снятый до
+                // закрытия при архиве (ts не позже archivedAt), об этом не говорит
+                if ((old.state() == State.ARCHIVED || old.state() == State.FAILED)
+                        && (old.archivedAt() == null || frameTs > old.archivedAt())) {
+                    b.state(State.ACTIVE);
+                }
                 return b.build();
             });
 
@@ -176,6 +181,18 @@ public class SessionRecorder {
             if (p.confirmed() && paneId != null && paneId.equals(p.paneId())) return true;
         }
         return false;
+    }
+
+    /** Панель закрыта при архиве: её размещение больше не живое (не ждём следующего кадра). */
+    public synchronized void dropPlacement(String hostId, SessionKey key, String paneId) {
+        Map<SessionKey, List<Placement>> m = live.get(hostId);
+        if (m == null) return;
+        List<Placement> l = m.get(key);
+        if (l == null) return;
+        List<Placement> rest = l.stream().filter(p -> !p.paneId().equals(paneId)).toList();
+        Map<SessionKey, List<Placement>> copy = new LinkedHashMap<>(m);
+        if (rest.isEmpty()) copy.remove(key); else copy.put(key, rest);
+        live.put(hostId, copy);
     }
 
     /** Хост удалён или выключен — его размещения больше не живые. */

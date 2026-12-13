@@ -15,6 +15,11 @@ public interface AgentBackend {
     /** HERDR_TUI | HERDR_CORE | REX — как {@code Placement.backend}. */
     String name();
 
+    /** Умеет ли рантайм архивировать и восстанавливать (заглушки — нет: 501 до любых действий). */
+    default boolean canAct() {
+        return true;
+    }
+
     /** Свежий список агентов хоста. Ошибка или неполный ответ — исключение, а не пустой список. */
     List<LiveAgent> listAgents(HostDef host) throws BackendException;
 

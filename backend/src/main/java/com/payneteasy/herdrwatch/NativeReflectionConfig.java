@@ -45,6 +45,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
             com.payneteasy.herdrwatch.http.SessionsResource.SessionView.class,
             com.payneteasy.herdrwatch.http.SessionsResource.LivePlacement.class,
             com.payneteasy.herdrwatch.http.SessionsResource.SessionPatch.class,
+            com.payneteasy.herdrwatch.http.SessionsResource.RestoreRequest.class,
+            com.payneteasy.herdrwatch.http.SessionsResource.Preview.class,
             SnapshotAgent.class,
             SnapshotAgentCompact.class,
             SnapshotAgentStatus.class,

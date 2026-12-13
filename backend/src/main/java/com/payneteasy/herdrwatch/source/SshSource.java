@@ -72,6 +72,23 @@ public class SshSource extends AbstractHerdrSource {
         return cmd;
     }
 
+    /**
+     * Разовая ssh-команда к хосту: базовые опции + пользовательские {@code sshExtraOpts} (порт,
+     * пользователь) — тот же endpoint, что у источника. {@code remoteLine} уже собрана с кавычками.
+     */
+    public static List<String> sshCommand(HostDef host, String remoteLine) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("ssh");
+        cmd.addAll(sshBaseOpts());
+        String extra = host.sshExtraOpts();
+        if (extra != null && !extra.isBlank()) {
+            for (String tok : extra.trim().split("\\s+")) if (!tok.isBlank()) cmd.add(tok);
+        }
+        cmd.add(host.host());
+        cmd.add(remoteLine);
+        return cmd;
+    }
+
     /** Оборачивает строку в одинарные кавычки для POSIX-шелла, экранируя внутренние `'`. */
     static String singleQuote(String s) {
         return Shell.quote(s);

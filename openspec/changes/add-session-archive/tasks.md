@@ -24,11 +24,11 @@
 
 ## 4. Archive and restore
 
-- [ ] 4.1 Resume command resolution: backend-reported command, then config templates for claude, codex, opencode
-- [ ] 4.2 `POST /api/sessions/{id}/archive` with status check, `force`, state transitions and rollback on failure
-- [ ] 4.3 Transcript backup on archive and copy-back on restore (Claude Code path first)
-- [ ] 4.4 `POST /api/sessions/{id}/restore` with a target host of the record's store: completeness of all store hosts, fresh inspect, duplicate check under the conversation lock, cwd check, open, wait for a `CONFIRMED` placement, timeout → `FAILED`; проверить в ревью: живой агент того же вида без session ref на хосте хранилища → «неизвестно» (D6), кадр от источника со старой конфигурацией не учитывается — ни в записях, ни в свежести хоста (Registry применяет кадр до отсечки регистратора, review/round-4 «Старое рядом»)
-- [ ] 4.5 Integration test against a real herdr on the NUC, **only on its own test session**: create a dedicated workspace, start Claude Code in it, record its pane id and session id and plant a marker in the conversation; archive and restore that session through the herdr-watch endpoints, verifying the ids before each action; check the restored conversation recalls the marker; clean up only that workspace. No other session is touched.
+- [x] 4.1 Resume command resolution: backend-reported command, then config templates for claude, codex, opencode
+- [x] 4.2 `POST /api/sessions/{id}/archive` with status check, `force`, state transitions and rollback on failure
+- [x] 4.3 Transcript backup on archive and copy-back on restore (Claude Code path first)
+- [x] 4.4 `POST /api/sessions/{id}/restore` with a target host of the record's store: completeness of all store hosts, fresh inspect, duplicate check under the conversation lock, cwd check, open, wait for a `CONFIRMED` placement, timeout → `FAILED`; проверить в ревью: живой агент того же вида без session ref на хосте хранилища → «неизвестно» (D6), кадр от источника со старой конфигурацией не учитывается — ни в записях, ни в свежести хоста (Registry применяет кадр до отсечки регистратора, review/round-4 «Старое рядом»)
+- [x] 4.5 Integration test against a real herdr on the NUC, **only on its own test session**: create a dedicated workspace, start Claude Code in it, record its pane id and session id and plant a marker in the conversation; archive and restore that session through the herdr-watch endpoints, verifying the ids before each action; check the restored conversation recalls the marker; clean up only that workspace. No other session is touched.
 
 ## 5. Sessions screen
 

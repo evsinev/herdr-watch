@@ -11,6 +11,13 @@ import com.payneteasy.herdrwatch.sessions.SessionRecord;
 import com.payneteasy.herdrwatch.sessions.SessionRecord.State;
 import com.payneteasy.herdrwatch.sessions.SessionRecordStore;
 import com.payneteasy.herdrwatch.sessions.SessionRecorder;
+import com.payneteasy.herdrwatch.sessions.ResumeCommands;
+import com.payneteasy.herdrwatch.sessions.SessionActions;
+import com.payneteasy.herdrwatch.sessions.SessionActions.ActionError;
+import com.payneteasy.herdrwatch.sessions.SessionsConfig;
+import com.payneteasy.herdrwatch.sessions.TranscriptBackups;
+import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.POST;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -41,7 +48,10 @@ import java.util.function.Function;
  *          {@code machine}, {@code agent} и сортировкой {@code sort=<поле>:<asc|desc>}.
  * GET    /{id} — одна запись.
  * PATCH  /{id} — правка флагов запуска и заметки.
- * DELETE /{id} — удалить архивную запись (транскрипт агента на машине не трогается).
+ * DELETE /{id} — удалить архивную запись и её копию транскрипта (транскрипт агента на машине не трогается).
+ * POST   /{id}/archive — архив: проверки, флаги, копия транскрипта, закрытие терминала.
+ * POST   /{id}/restore — восстановление на хост хранилища; 202, запись в RESTORING.
+ * GET    /{id}/preview — последние строки экрана панели (для подтверждения архива).
  */
 @Path("/api/sessions")
 @Produces(MediaType.APPLICATION_JSON)
@@ -51,6 +61,9 @@ public class SessionsResource {
     @Inject SessionRecorder recorder;
     @Inject HostStore hosts;
     @Inject Registry registry;
+    @Inject SessionActions actions;
+    @Inject TranscriptBackups transcripts;
+    @Inject SessionsConfig config;
 
     /** Живое размещение разговора + свежесть состояния его хоста (D12). */
     public record LivePlacement(
@@ -82,8 +95,14 @@ public class SessionsResource {
             String note,
             Placement lastPlacement,
             List<LivePlacement> placements,
-            String liveStatus             // статус по живым размещениям; null — нигде не открыт
+            String liveStatus,            // статус по живым размещениям; null — нигде не открыт
+            String resumeCommandLine      // «скопировать команду»: cd '<cwd>' && …; null — не собрать
     ) {}
+
+    /** POST restore: на какой хост хранилища (null — где разговор был последним). */
+    public record RestoreRequest(String host) {}
+
+    public record Preview(String text) {}
 
     /** PATCH: null — поле не меняется. */
     public record SessionPatch(List<String> launchArgs, String note) {}
@@ -166,9 +185,54 @@ public class SessionsResource {
                     .entity(Map.of("errors", Map.of("state", "Only archived or failed sessions can be deleted")))
                     .build();
         }
-        // копий транскриптов пока нет (раздел 4); транскрипт агента на машине не трогаем никогда
+        try {
+            transcripts.delete(r);   // наша копия; транскрипт агента на машине не трогаем никогда
+        } catch (java.io.IOException e) {
+            return Response.serverError()
+                    .entity(Map.of("errors", Map.of("transcriptBackup", "Could not delete the backup: " + e.getMessage())))
+                    .build();
+        }
         records.delete(id);
         return Response.noContent().build();
+    }
+
+    @POST
+    @Path("/{id}/archive")
+    public Response archive(@PathParam("id") String id,
+                            @QueryParam("force") @DefaultValue("false") boolean force,
+                            @QueryParam("backup") Boolean backup) {
+        try {
+            SessionRecord r = actions.archive(id, force, backup);
+            return Response.ok(view(r, Instant.now().getEpochSecond())).build();
+        } catch (ActionError e) {
+            return actionError(e);
+        }
+    }
+
+    @POST
+    @Path("/{id}/restore")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response restore(@PathParam("id") String id, RestoreRequest req) {
+        try {
+            SessionRecord r = actions.startRestore(id, req != null ? req.host() : null);
+            return Response.status(Response.Status.ACCEPTED).entity(view(r, Instant.now().getEpochSecond())).build();
+        } catch (ActionError e) {
+            return actionError(e);
+        }
+    }
+
+    @GET
+    @Path("/{id}/preview")
+    public Response preview(@PathParam("id") String id, @QueryParam("lines") @DefaultValue("15") int lines) {
+        try {
+            return Response.ok(new Preview(actions.preview(id, lines))).build();
+        } catch (ActionError e) {
+            return actionError(e);
+        }
+    }
+
+    private static Response actionError(ActionError e) {
+        return Response.status(e.status()).entity(Map.of("errors", Map.of("action", e.getMessage()))).build();
     }
 
     // --- helpers ---
@@ -189,7 +253,15 @@ public class SessionsResource {
                 r.refConfidence(), r.cwd(), r.workspaceLabel(), r.branch(), r.worktree(), r.launchArgs(),
                 r.state().name(), r.lastStatus(), r.firstSeenAt(), r.lastActivityAt(), r.archivedAt(),
                 r.restoredAt(), r.transcriptBackup() != null, r.lastError(), r.note(), r.lastPlacement(),
-                placements, liveStatus);
+                placements, liveStatus, copyLine(r));
+    }
+
+    private String copyLine(SessionRecord r) {
+        try {
+            return ResumeCommands.copyLine(r.cwd(), ResumeCommands.resolve(r, config.resume()));
+        } catch (ResumeCommands.Unresolvable e) {
+            return null;
+        }
     }
 
     private static int priority(String s) {

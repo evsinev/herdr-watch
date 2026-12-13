@@ -25,6 +25,15 @@ public class NotImplementedBackend implements AgentBackend {
         return name;
     }
 
+    @Override
+    public boolean canAct() {
+        return false;
+    }
+
+    public BackendException notImplemented() {
+        return no();
+    }
+
     private BackendException no() {
         return new BackendException(Kind.NOT_IMPLEMENTED, label + " cannot archive or restore sessions yet");
     }
