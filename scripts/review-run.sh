@@ -4,7 +4,8 @@
 # чтение репозитория. Корень репозитория — $ROOT (по умолчанию — каталог выше scripts/).
 # У grok итог в выводе склеен с промежуточными репликами, поэтому он начинает итог маркером, а в файл
 # идёт текст после последнего маркера; маркера нет — провал.
-# Настройка: CODEX_EFFORT (high), GROK_MODEL (grok-4.7-build-fast), GROK_EFFORT (high).
+# Настройка: CODEX_MODEL (gpt-6.3-astra), CODEX_EFFORT (medium), GROK_MODEL (grok-4.7-build-fast), GROK_EFFORT (high).
+# Модель codex задаётся явно: без -m codex exec берёт не модель из ~/.codex/config.toml, а gpt-6.1-sol.
 set -eu
 OUT=$1; LOG=$2; PROMPT=$3
 ROOT=${ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -12,7 +13,7 @@ mkdir -p "$(dirname "$OUT")"
 case "${REVIEWER:-codex}" in
 codex)
   # < /dev/null обязателен: без него codex ждёт stdin.
-  exec codex exec -C "$ROOT" -s read-only -c "model_reasoning_effort=\"${CODEX_EFFORT:-high}\"" \
+  exec codex exec -C "$ROOT" -s read-only -m "${CODEX_MODEL:-gpt-6.3-astra}" -c "model_reasoning_effort=\"${CODEX_EFFORT:-medium}\"" \
     -o "$OUT" "$PROMPT" > "$LOG" 2>&1 < /dev/null
   ;;
 grok)
